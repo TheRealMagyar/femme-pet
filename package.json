@@ -1,8 +1,8 @@
 {
   "name": "femme-pet",
   "productName": "Femme Pet",
-  "version": "0.2.0",
-  "description": "Rajongói asztali pet Femme Soule karaktere alapján (nem hivatalos)",
+  "version": "0.3.0",
+  "description": "Unofficial fan-made desktop pet of Femme Soule",
   "author": "TheRealMagyar",
   "private": true,
   "main": "src/main.js",

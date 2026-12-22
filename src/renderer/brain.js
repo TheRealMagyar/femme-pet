@@ -5,10 +5,18 @@ const GRAVITY = 2600;
 const WALK_SPEED = 55;
 const BOUNCE = 0.35;
 const HARD_LANDING = 1300;
-const REFLUX_AT = 85;
-const SOBER_PER_SECOND = 100 / (40 * 60);
+const REFLUX_AT = 90;
+const SOBER_PER_SECOND = 100 / (30 * 60);
 const SLEEP_AFTER = 6 * 60;
 const JEALOUS_AFTER = 2.5 * 60;
+const ANTICS = ['giggle', 'beckon', 'heart', 'swirl'];
+
+export const DRINKS = {
+  hellmouth: { name: 'Hellmouth', strength: 8, color: '#ff8a5c' },
+  hellquila: { name: 'Hellquila', strength: 16, color: '#ff4f94' },
+  hellspirytus: { name: 'Hellspirytus', strength: 32, color: '#b06bff' },
+  water: { name: 'Water', strength: -20, color: '#8fd8ff' },
+};
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -24,7 +32,9 @@ export class Brain {
     this.vy = 0;
     this.dir = 1;
     this.drunk = 0;
-    this.affection = 0;
+    this.drink = 'hellquila';
+    this.queue = 0;
+    this.music = false;
     this.ignored = 0;
     this.jealousTold = false;
     this.nextHiccup = 8;
@@ -79,6 +89,7 @@ export class Brain {
   grab() {
     this.touched();
     this.vx = this.vy = 0;
+    this.queue = 0;
     this.set('held');
     this.emit('grab');
   }
@@ -102,28 +113,59 @@ export class Brain {
   // Airborne and mid-reflux are the moments when a request has to wait.
   get busy() { return ['held', 'fall', 'reflux', 'queasy'].includes(this.state); }
 
-  act(action, target) {
+  act(action, value) {
     this.touched();
     if (this.busy) return false;
     switch (action) {
-      case 'shot': this.set('drink', 2.6); break;
-      case 'water': this.set('water', 2.6); break;
+      case 'drink':
+        if (!DRINKS[value]) return false;
+        // Offered mid-gulp, the next glass simply waits its turn.
+        if (this.state === 'drink') {
+          this.queue = Math.min(9, this.queue + 1);
+          this.nextDrink = value;
+          return true;
+        }
+        this.swallow(value);
+        return true;
+      case 'rush':
+        this.queue = 4;
+        this.nextDrink = this.drink === 'water' ? 'hellquila' : this.drink;
+        this.swallow(this.nextDrink);
+        return true;
       case 'pet':
-        this.affection = clamp(this.affection + 8, 0, 100);
         if (this.state === 'petted') this.duration = this.time + 1.6;
         else this.set('petted', 1.8);
+        break;
+      // Something interesting is held out to her: stop and look.
+      case 'attend':
+        if (!['drink', 'dance'].includes(this.state)) this.set('idle', 12);
         break;
       case 'poke': this.set('poked', 0.9); break;
       case 'sit': this.set('sit', this.between(40, 90)); break;
       case 'sleep': this.set('sleep'); break;
       case 'come':
-        this.target = target;
+        this.target = value;
         this.set('walk', 30);
         break;
       default: return false;
     }
     this.emit(action);
     return true;
+  }
+
+  swallow(drink) {
+    this.drink = drink;
+    this.set('drink', this.queue ? 1.5 : 2.6);
+    this.emit('drink', drink);
+  }
+
+  setMusic(on) {
+    this.music = on;
+    if (on && !this.busy && this.state !== 'drink') {
+      this.touched();
+      this.set('dance');
+      this.emit('dance');
+    } else if (!on && this.state === 'dance') this.set('idle', 2);
   }
 
   step(dt) {
@@ -177,7 +219,7 @@ export class Brain {
     if (hard) {
       this.set('dizzy', 3);
       this.emit('dizzy');
-    } else this.set('idle', this.between(1.5, 4));
+    } else this.set('idle', this.music ? 0.4 : this.between(1.5, 4));
   }
 
   walk(dt) {
@@ -213,26 +255,26 @@ export class Brain {
   finish() {
     switch (this.state) {
       case 'drink':
-        this.drunk = clamp(this.drunk + 18, 0, 100);
+        this.drunk = clamp(this.drunk + DRINKS[this.drink].strength, 0, 100);
         if (this.drunk >= REFLUX_AT) {
-          this.set('queasy', 1.6);
+          this.queue = 0;
+          this.set('queasy', 1.8);
           this.emit('queasy');
+        } else if (this.queue > 0) {
+          this.queue -= 1;
+          this.swallow(this.nextDrink);
         } else {
-          this.set('idle', 2.5);
-          this.emit('drank');
+          this.set('savour', 1.8);
+          this.emit('drank', this.drink);
         }
         return;
-      case 'water':
-        this.drunk = clamp(this.drunk - 25, 0, 100);
-        this.set('idle', 2.5);
-        return;
       case 'queasy':
-        this.set('reflux', 2.4);
+        this.set('reflux', 3);
         this.emit('reflux');
         return;
       case 'reflux':
-        this.drunk = clamp(this.drunk - 55, 0, 100);
-        this.set('sit', 8);
+        this.drunk = clamp(this.drunk - 60, 0, 100);
+        this.set('sit', 5);
         this.emit('relieved');
         return;
       default:
@@ -242,21 +284,29 @@ export class Brain {
   }
 
   choose() {
+    if (this.music) {
+      this.set('dance');
+      return;
+    }
     if (this.ignored > SLEEP_AFTER) {
       this.set('sleep');
       return;
     }
     const roll = this.random();
-    if (roll < 0.45) {
+    if (roll < 0.35) {
       this.dir = this.random() < 0.5 ? -1 : 1;
       this.set('walk', this.between(3, 9));
-    } else if (roll < 0.65) this.set('sit', this.between(8, 20));
-    else this.set('idle', this.between(3, 8));
+    } else if (roll < 0.47) this.set('sit', this.between(8, 20));
+    else if (roll < 0.75) {
+      const antic = ANTICS[Math.floor(this.random() * ANTICS.length)];
+      this.set(antic, 3.2);
+      this.emit(antic);
+    } else this.set('idle', this.between(3, 7));
   }
 
   idleTalk(dt) {
-    if (!['idle', 'walk', 'sit'].includes(this.state)) return;
-    if (this.ignored > JEALOUS_AFTER && !this.jealousTold) {
+    if (!['idle', 'walk', 'sit', 'dance', ...ANTICS].includes(this.state)) return;
+    if (this.state !== 'dance' && this.ignored > JEALOUS_AFTER && !this.jealousTold) {
       this.jealousTold = true;
       this.set('jealous', 5);
       this.emit('jealous');
@@ -264,13 +314,13 @@ export class Brain {
     }
     this.nextTalk -= dt;
     if (this.nextTalk <= 0) {
-      this.nextTalk = this.between(35, 80);
+      this.nextTalk = this.between(30, 70);
       this.emit('chat');
     }
     if (this.drunk < 25) return;
     this.nextHiccup -= dt;
     if (this.nextHiccup <= 0) {
-      this.nextHiccup = this.between(4, 14) * (1.4 - this.drunk / 100);
+      this.nextHiccup = this.between(5, 16) * (1.4 - this.drunk / 100);
       this.emit('hiccup');
     }
   }

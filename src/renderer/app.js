@@ -1,15 +1,14 @@
-import { Brain, clamp } from './brain.js';
+import { beatNow, mouthLevel, play, setLevels, speak, startMusic, stopMusic, tempo } from './audio.js';
+import { Brain, clamp, DRINKS } from './brain.js';
 import { createCharacter, EYE_Y, VIEW } from './character.js';
 import { LINES } from './lines.js';
 import { poseFor } from './pose.js';
-import { play, sound } from './sfx.js';
 
 const desktop = window.desktop;
 const stage = document.getElementById('stage');
 const bubble = document.getElementById('bubble');
 const character = createCharacter(stage);
 const fx = character.el.fx;
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 let scale = 0.58;
 let chatty = true;
@@ -24,12 +23,25 @@ let started = false;
 // Speech ---------------------------------------------------------------------
 
 let bubbleTimer;
-function say(kind, { always = false, dark = false } = {}) {
-  if (!chatty && !always) return;
-  bubble.textContent = pick(LINES[kind]);
+const lastLine = {};
+function say(kind, { dark = false } = {}) {
+  if (!chatty) return;
+  const lines = LINES[kind];
+  // Never the same line twice in a row.
+  let index = Math.floor(Math.random() * lines.length);
+  if (index === lastLine[kind]) index = (index + 1) % lines.length;
+  lastLine[kind] = index;
+  const [japanese, english] = lines[index];
+  bubble.textContent = english;
   bubble.className = dark ? 'on dark' : 'on';
-  clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => { bubble.className = dark ? 'dark' : ''; }, 1600 + bubble.textContent.length * 55);
+  const hideAfter = (ms) => {
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => { bubble.className = dark ? 'dark' : ''; }, ms);
+  };
+  hideAfter(1500 + english.length * 55);
+  speak(`${kind}-${index}`, japanese).then((seconds) => {
+    if (bubble.textContent === english) hideAfter(Math.max(1500 + english.length * 45, seconds * 1000 + 500));
+  });
 }
 
 // Particles: hearts, sleepy z's, stars and the reflux -------------------------
@@ -39,7 +51,10 @@ const SHAPES = {
   heart: '<path d="M0,6 C-14,-4 -7,-14 0,-7 C7,-14 14,-4 0,6Z" fill="#ff4f9e" stroke="#3a1430" stroke-width="2"/>',
   star: '<path d="M0,-9 L3,-3 L9,-2 L4,2 L6,9 L0,5 L-6,9 L-4,2 L-9,-2 L-3,-3Z" fill="#ffd84d" stroke="#3a1430" stroke-width="2"/>',
   z: '<path d="M-6,-7 H6 L-6,7 H6" fill="none" stroke="#a86bd6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
-  goo: '<ellipse rx="8" ry="11" fill="#1d0b1c"/><circle cx="-2" cy="-3" r="2.5" fill="#ff8fc0"/>',
+  goo: '<ellipse rx="6" ry="8" fill="#c73a78" stroke="#1d0b1c" stroke-width="2"/><circle cx="-2" cy="-3" r="2" fill="#ffd0e2"/>',
+  note: '<path d="M-3,8 V-10 L9,-13 V4" fill="none" stroke="#6b2440" stroke-width="3" stroke-linejoin="round"/><ellipse cx="-6" cy="8" rx="5" ry="4" fill="#ff4f94" stroke="#6b2440" stroke-width="2"/><ellipse cx="6" cy="5" rx="5" ry="4" fill="#ff4f94" stroke="#6b2440" stroke-width="2"/>',
+  drop: '<path d="M0,-9 C5,-2 6,2 6,4 A6,6 0 0 1 -6,4 C-6,2 -5,-2 0,-9Z" fill="#a9dcff" stroke="#3b6f96" stroke-width="2"/>',
+  soul: '<path d="M0,-22 C14,-22 19,-10 17,2 C16,12 8,14 9,24 C2,22 -2,16 -4,13 C-14,14 -19,4 -17,-6 C-16,-16 -9,-22 0,-22Z" fill="#fdf4ff" fill-opacity=".92" stroke="#b58ad0" stroke-width="2.500"/><circle cx="-6" cy="-6" r="2.500" fill="#4a2a5e"/><circle cx="6" cy="-6" r="2.500" fill="#4a2a5e"/><ellipse cy="1" rx="3" ry="4" fill="#4a2a5e"/>',
   bubble: '<circle r="5" fill="#ffc1dc" fill-opacity=".7" stroke="#ff4f9e" stroke-width="2"/>',
 };
 function spawn(shape, x, y, { vx = 0, vy = -40, gravity = 0, life = 1.4 } = {}) {
@@ -92,11 +107,20 @@ function ambientParticles(dt) {
       spawn('star', ...above(140), { vx: spread(60), vy: -22, life: 0.9 });
       break;
     case 'reflux':
-      emitTimer = 0.03;
-      if (brain.time < 1.9) {
-        const mouth = pointOf(character.el['mouth-wide']);
-        spawn('goo', mouth.x + spread(8), mouth.y + 4, { vx: 6 + spread(30), vy: 60, gravity: 1100 });
-      }
+      emitTimer = 0.05;
+      if (brain.time < 2.5) spawn('goo', 70 + spread(50), -8, { vx: spread(220), vy: -120 - Math.random() * 120, gravity: 700, life: 0.8 });
+      break;
+    case 'queasy':
+      emitTimer = 0.35;
+      spawn('drop', headAt().x + 62, headAt().y - 30, { vx: 10, vy: 30, life: 0.8 });
+      break;
+    case 'heart':
+      emitTimer = 0.4;
+      spawn('heart', spread(110), -380, { vx: spread(60), vy: -60 });
+      break;
+    case 'dance':
+      emitTimer = tempo() ? 60 / tempo() : 0.5;
+      spawn(Math.random() < 0.75 ? 'note' : 'star', (Math.random() < 0.5 ? -1 : 1) * 125 + spread(40), -300 + spread(160), { vx: spread(30), vy: -55 });
       break;
     default:
       emitTimer = 0.2;
@@ -107,28 +131,86 @@ function ambientParticles(dt) {
 // Events from the brain --------------------------------------------------------
 
 const REACTIONS = {
-  shot: () => { say('shot'); setTimeout(play.gulp, 800); },
-  water: () => { say('water'); setTimeout(play.gulp, 800); },
-  drank: () => say('drank'),
-  pet: () => { play.pet(); if (Math.random() < 0.4) say('pet'); },
+  drink: () => {
+    character.el.pourLiquor.setAttribute('fill', DRINKS[brain.drink].color);
+    play.clink();
+    if (!brain.queue) say(brain.drink === 'water' ? 'water' : 'cheers');
+    play.gulp(brain.duration * 0.3);
+  },
+  drank: (drink) => {
+    if (drink !== 'water') say(DRINKS[drink].strength > 25 ? 'strong' : 'drank');
+    pourAgain();
+  },
+  pet: () => { play.pet(); if (Math.random() < 0.5) say('pet'); },
   poke: () => { play.poke(); say('poke'); },
   grab: () => { if (Math.random() < 0.5) say('grab'); },
   thrown: () => { play.whee(); say('thrown'); },
   land: (impact) => { if (impact > 500) play.thud(); },
   bump: () => play.thud(),
   dizzy: () => say('dizzy'),
-  queasy: () => say('queasy'),
-  reflux: () => { bubble.className = ''; play.reflux(); },
+  queasy: () => { offer(null); say('queasy'); },
+  reflux: () => {
+    play.reflux();
+    say('reflux');
+    setTimeout(() => {
+      play.soul();
+      spawn('soul', headAt().x + 40, headAt().y + 10, { vx: 14, vy: -55, life: 3 });
+    }, 1700);
+  },
   relieved: () => say('relieved'),
   jealous: () => say('jealous', { dark: true }),
-  hiccup: () => { play.hiccup(); hiccup = 0.18; if (Math.random() < 0.5) say('hiccup'); },
-  chat: () => say(brain.drunk > 45 ? 'tipsy' : 'chat'),
+  hiccup: () => { hiccup = 0.18; if (Math.random() < 0.6) say('hiccup'); },
+  chat: () => say(brain.state === 'dance' ? 'party' : brain.drunk > 45 ? 'tipsy' : 'chat'),
+  giggle: () => say('giggle'),
+  beckon: () => say('chat'),
+  dance: () => say('dance'),
   sit: () => say('sit'),
   sleep: () => say('sleep'),
   come: () => say('come'),
 };
 let hiccup = 0;
 const brain = new Brain({ emit: (name, data) => REACTIONS[name]?.(data) });
+
+// The glass on offer: it floats beside her until it is dragged to her mouth --------
+
+const HOME = { x: -140, y: -330 };
+const pour = { drink: null, x: HOME.x, y: HOME.y, held: false, until: 0 };
+
+function offer(drink, seconds = 45) {
+  pour.drink = drink;
+  pour.held = false;
+  Object.assign(pour, HOME);
+  if (!drink) return;
+  pour.until = time + seconds;
+  character.el.pourLiquor.setAttribute('fill', DRINKS[drink].color);
+  play.pour();
+}
+// After a drink from the hand the next one is poured by itself; left alone, it goes away.
+let handFed = false;
+function pourAgain() {
+  if (handFed) offer(brain.drink, 12);
+  handFed = false;
+}
+function stepPour(dt) {
+  if (pour.drink && !pour.held) {
+    if (time > pour.until) pour.drink = null;
+    pour.x += (HOME.x - pour.x) * Math.min(1, dt * 9);
+    pour.y += (HOME.y + Math.sin(time * 3) * 5 - pour.y) * Math.min(1, dt * 9);
+  }
+  character.el.pour.style.display = pour.drink ? '' : 'none';
+  character.el.pour.setAttribute('transform', `translate(${pour.x.toFixed(1)},${pour.y.toFixed(1)}) rotate(${pour.held ? 12 : 0})`);
+}
+const local = (e) => ({ x: e.clientX / scale - VIEW.footX, y: e.clientY / scale - VIEW.footY });
+function movePour(e) {
+  Object.assign(pour, local(e));
+  const head = headAt();
+  if (Math.hypot(pour.x - head.x, pour.y - (head.y + 25)) > 58) return;
+  if (brain.busy) return;
+  const { drink } = pour;
+  handFed = true;
+  offer(null);
+  brain.act('drink', drink);
+}
 
 // Mouse ------------------------------------------------------------------------
 
@@ -137,6 +219,10 @@ const partAt = (x, y) => document.elementFromPoint(x, y)?.closest?.('[data-part]
 stage.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !partAt(e.clientX, e.clientY)) return;
   stage.setPointerCapture(e.pointerId);
+  if (partAt(e.clientX, e.clientY) === 'glass') {
+    pour.held = true;
+    return;
+  }
   grip = {
     part: partAt(e.clientX, e.clientY),
     startX: e.screenX, startY: e.screenY,
@@ -147,6 +233,10 @@ stage.addEventListener('pointerdown', (e) => {
 
 stage.addEventListener('pointermove', (e) => {
   cursor = { x: e.screenX, y: e.screenY };
+  if (pour.held) {
+    movePour(e);
+    return;
+  }
   if (!grip) {
     stroke(e);
     return;
@@ -174,6 +264,10 @@ function trailSpeed(now) {
 }
 
 function letGo(e) {
+  if (pour.held) {
+    pour.held = false;
+    pour.until = time + 20;
+  }
   if (!grip) return;
   const { dragging, part } = grip;
   if (dragging) {
@@ -188,6 +282,18 @@ stage.addEventListener('pointercancel', letGo);
 stage.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   if (partAt(e.clientX, e.clientY)) desktop.menu();
+});
+
+// Double click: one more of the same.
+stage.addEventListener('dblclick', (e) => {
+  if (partAt(e.clientX, e.clientY) === 'body') brain.act('drink', brain.drink);
+});
+
+// Songs can be dropped straight onto her.
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  for (const file of e.dataTransfer.files) desktop.addSong(file);
 });
 
 // Stroking: moving the mouse back and forth over her head without clicking.
@@ -215,12 +321,13 @@ desktop.onDisplays((displays) => {
   brain.x = d.x + d.width * 0.75;
   brain.y = d.y + d.height * 0.45;
   brain.set('fall');
+  setTimeout(() => say('hello'), 1500);
 });
 let configured = false;
 desktop.onConfig((config) => {
   scale = config.scale;
   brain.scale = scale;
-  sound.muted = config.muted;
+  setLevels(config);
   chatty = config.chatty;
   if (!chatty) bubble.className = '';
   if (!configured) brain.drunk = config.drunk;
@@ -228,11 +335,34 @@ desktop.onConfig((config) => {
   if (started && brain.state !== 'held') brain.settle();
 });
 desktop.onCursor((c) => { cursor = c; });
-desktop.onAction((action) => brain.act(action, cursor.x));
+desktop.onAction((action, value) => {
+  if (action === 'offer') {
+    offer(value);
+    brain.act('attend');
+    say('offer');
+  } else brain.act(action, action === 'come' ? cursor.x : value);
+});
+desktop.onMusic(async (song) => {
+  if (!song) {
+    stopMusic();
+    brain.setMusic(false);
+    return;
+  }
+  try {
+    const bytes = song.builtIn ? null : await desktop.song(song.id);
+    if (!song.builtIn && !bytes) throw new Error('file not found');
+    if (await startMusic(bytes, () => desktop.songEnded())) brain.setMusic(true);
+  } catch (err) {
+    console.error('Could not play the song:', err.message);
+    stopMusic();
+    brain.setMusic(false);
+    desktop.songFailed(song.id);
+  }
+});
 
 let hitting = null;
 function updateHit(origin) {
-  const hit = Boolean(grip) || Boolean(partAt(cursor.x - origin.x, cursor.y - origin.y));
+  const hit = Boolean(grip) || pour.held || Boolean(partAt(cursor.x - origin.x, cursor.y - origin.y));
   if (hit !== hitting) desktop.hit(hitting = hit);
 }
 
@@ -243,6 +373,8 @@ let lastShape = '';
 function updateShape() {
   const nodes = SHAPED.map((id) => character.el[id]);
   if (getComputedStyle(bubble).opacity > 0) nodes.push(bubble);
+  if (pour.drink) nodes.push(character.el.pour);
+  if (brain.state === 'reflux') nodes.push(character.el.stream);
   if (character.now.puddle > 0.02) nodes.push(character.el.puddle);
   nodes.push(...particles.map((p) => p.node));
   // Snapped to a grid, so the outline changes rarely: each change makes the window flicker a little.
@@ -286,7 +418,7 @@ function frame(now) {
   const dx = cursor.x - brain.x;
   const dy = cursor.y - eyeY;
   const far = Math.max(140, Math.hypot(dx, dy));
-  const pose = poseFor(brain, { look: { x: dx / far, y: dy / far }, swing, time });
+  const pose = poseFor(brain, { look: { x: dx / far, y: dy / far }, swing, time, beat: beatNow(), talk: mouthLevel(), offered: Boolean(pour.drink) });
   blinkAt -= dt;
   if (blinkAt < -0.12) blinkAt = 1.5 + Math.random() * 4;
   pose.blink = blinkAt < 0;
@@ -296,6 +428,7 @@ function frame(now) {
     pose.mouth = 'small';
   }
   character.update(pose, dt);
+  stepPour(dt);
   ambientParticles(dt);
   stepParticles(dt);
 
@@ -318,6 +451,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-window.femme = { brain, character, say };
+window.femme = { brain, character, say, offer, beatNow, tempo };
 desktop.ready();
 requestAnimationFrame(frame);

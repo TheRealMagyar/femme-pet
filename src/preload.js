@@ -1,6 +1,6 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const on = (channel) => (fn) => ipcRenderer.on(channel, (_e, data) => fn(data));
+const on = (channel) => (fn) => ipcRenderer.on(channel, (_e, ...data) => fn(...data));
 
 contextBridge.exposeInMainWorld('desktop', {
   platform: process.platform,
@@ -10,8 +10,14 @@ contextBridge.exposeInMainWorld('desktop', {
   shape: (rects) => ipcRenderer.send('pet:shape', rects),
   menu: () => ipcRenderer.send('pet:menu'),
   drunk: (value) => ipcRenderer.send('pet:drunk', value),
+  voice: (id) => ipcRenderer.invoke('pet:voice', id),
+  song: (id) => ipcRenderer.invoke('pet:song', id),
+  songEnded: () => ipcRenderer.send('pet:songEnded'),
+  songFailed: (id) => ipcRenderer.send('pet:songFailed', id),
+  addSong: (file) => ipcRenderer.send('pet:addSong', webUtils.getPathForFile(file)),
   onConfig: on('pet:config'),
   onDisplays: on('pet:displays'),
   onCursor: on('pet:cursor'),
   onAction: on('pet:action'),
+  onMusic: on('pet:music'),
 });

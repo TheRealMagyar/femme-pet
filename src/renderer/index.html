@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
@@ -8,6 +8,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; }
   #stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   #stage [data-part] { cursor: grab; }
+  #stage [data-part=glass] { cursor: grab; }
   .held #stage [data-part] { cursor: grabbing; }
   #bubble {
     position: fixed; left: 50%; top: 1.5vh; width: max-content; max-width: 94vw; box-sizing: border-box;

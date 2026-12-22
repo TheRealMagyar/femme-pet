@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, dialog, Menu, Tray, ipcMain, nativeImage, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -24,7 +24,12 @@ if (needsX11) {
 // Size of the drawing area at 100%; must match the viewBox in character.js.
 const VIEW = { w: 400, h: 690 };
 const SIZES = { small: 0.42, medium: 0.58, large: 0.8 };
-const DEFAULTS = { size: 'medium', muted: false, chatty: true, drunk: 0 };
+const VOLUMES = { Quiet: 0.25, Normal: 0.6, Loud: 1 };
+const DEFAULTS = { size: 'medium', muted: false, chatty: true, volume: 0.6, drunk: 0, songs: [] };
+const AUDIO = ['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'opus'];
+const DRINKS = { hellmouth: 'Hellmouth (light)', hellquila: 'Hellquila (strong)', hellspirytus: 'Hellspirytus (deadly)', water: 'Water' };
+// What is playing: null, 'house' for the built-in track, or the path of a song.
+let playing = null;
 
 let win;
 let tray;
@@ -41,6 +46,7 @@ function loadSettings() {
     settings = { ...DEFAULTS };
   }
   if (!SIZES[settings.size]) settings.size = DEFAULTS.size;
+  if (!Array.isArray(settings.songs)) settings.songs = [];
 }
 
 function saveSettings() {
@@ -57,10 +63,13 @@ const windowSize = () => ({
   height: Math.round(VIEW.h * scale()),
 });
 
-const send = (channel, data) => {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, data);
+const send = (channel, ...data) => {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, ...data);
 };
-const sendConfig = () => send('pet:config', { ...settings, scale: scale() });
+const sendConfig = () => {
+  const { songs, ...config } = settings;
+  send('pet:config', { ...config, scale: scale() });
+};
 const sendDisplays = () => send('pet:displays', screen.getAllDisplays().map((d) => d.workArea));
 
 function start() {
@@ -83,6 +92,7 @@ function start() {
       preload: path.join(__dirname, 'preload.js'),
       backgroundThrottling: false,
       spellcheck: false,
+      autoplayPolicy: 'no-user-gesture-required',
     },
   });
   win.setAlwaysOnTop(true, 'floating');
@@ -114,6 +124,22 @@ function start() {
   ipcMain.on('pet:drunk', (_e, value) => {
     if (Number.isFinite(value)) settings.drunk = value;
   });
+
+  ipcMain.handle('pet:voice', async (_e, id) => {
+    if (!/^[a-z]+-\d+$/.test(id)) return null;
+    return readBytes(path.join(__dirname, 'renderer', 'voice', `${id}.wav`));
+  });
+  // Only songs the user has added can be read.
+  ipcMain.handle('pet:song', (_e, id) => (settings.songs.includes(id) ? readBytes(id) : null));
+  ipcMain.on('pet:songEnded', () => {
+    const next = (settings.songs.indexOf(playing) + 1) % settings.songs.length;
+    playSong(settings.songs[next] ?? null);
+  });
+  ipcMain.on('pet:songFailed', (_e, id) => {
+    playSong(null);
+    dialog.showErrorBox('Femme Pet', `This song could not be played:\n${id ?? 'built-in track'}`);
+  });
+  ipcMain.on('pet:addSong', (_e, file) => addSongs([file]));
 
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
     screen.on(event, sendDisplays);
@@ -147,25 +173,80 @@ function change(patch) {
   refreshTray();
 }
 
-function buildMenu() {
-  const act = (label, action) => ({ label, click: () => send('pet:action', action) });
-  const size = (label, key) => ({
-    label, type: 'radio', checked: settings.size === key, click: () => change({ size: key }),
+async function readBytes(file) {
+  try {
+    const data = await fs.promises.readFile(file);
+    return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+  } catch {
+    return null;
+  }
+}
+
+function playSong(song) {
+  playing = song;
+  send('pet:music', song && { builtIn: song === 'house', id: song });
+  refreshTray();
+}
+
+function addSongs(files) {
+  const songs = files.filter((f) => path.isAbsolute(f) && AUDIO.includes(path.extname(f).slice(1).toLowerCase()));
+  if (!songs.length) return;
+  change({ songs: [...new Set([...settings.songs, ...songs])] });
+  playSong(songs[0]);
+}
+
+async function chooseSongs() {
+  app.focus({ steal: true });
+  const { filePaths } = await dialog.showOpenDialog({
+    title: 'Choose songs for Femme to dance to',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Audio', extensions: AUDIO }],
   });
+  addSongs(filePaths);
+}
+
+function buildMenu() {
+  const act = (label, action, value) => ({ label, click: () => send('pet:action', action, value) });
+  const radio = (label, checked, patch) => ({ label, type: 'radio', checked, click: () => change(patch) });
+  const toggle = (label, key) => ({
+    label, type: 'checkbox', checked: settings[key], click: () => change({ [key]: !settings[key] }),
+  });
+  const song = (label, id) => ({ label, type: 'checkbox', checked: playing === id, click: () => playSong(id) });
   return Menu.buildFromTemplate([
-    act('🥃 Adj neki egy felest', 'shot'),
-    act('💧 Adj neki vizet', 'water'),
-    act('💗 Simogasd meg', 'pet'),
+    { label: '🥃 Pour a drink', submenu: Object.entries(DRINKS).map(([id, name]) => act(name, 'offer', id)) },
+    act('🍻 Shot rush! (5 in a row)', 'rush'),
+    {
+      label: '🎵 Music',
+      submenu: [
+        song('Last Call at the Bottomless Bar (built-in)', 'house'),
+        ...settings.songs.map((file) => song(path.basename(file, path.extname(file)), file)),
+        { type: 'separator' },
+        { label: 'Add songs…', click: chooseSongs },
+        { label: 'Stop', enabled: playing !== null, click: () => playSong(null) },
+        {
+          label: 'Remove all songs',
+          enabled: settings.songs.length > 0,
+          click: () => { if (playing !== 'house') playSong(null); change({ songs: [] }); },
+        },
+        { type: 'separator' },
+        ...Object.entries(VOLUMES).map(([label, volume]) => radio(label, settings.volume === volume, { volume })),
+      ],
+    },
     { type: 'separator' },
-    act('🪑 Ülj le', 'sit'),
-    act('💤 Aludj', 'sleep'),
-    act('👋 Gyere ide', 'come'),
+    act('💗 Headpat', 'pet'),
+    act('👋 Come here', 'come'),
+    act('🪑 Sit down', 'sit'),
+    act('💤 Go to sleep', 'sleep'),
     { type: 'separator' },
-    { label: 'Méret', submenu: [size('Kicsi', 'small'), size('Közepes', 'medium'), size('Nagy', 'large')] },
-    { label: 'Beszólások', type: 'checkbox', checked: settings.chatty, click: () => change({ chatty: !settings.chatty }) },
-    { label: 'Némítás', type: 'checkbox', checked: settings.muted, click: () => change({ muted: !settings.muted }) },
+    {
+      label: 'Size',
+      submenu: [['Small', 'small'], ['Medium', 'medium'], ['Large', 'large']]
+        .map(([label, size]) => radio(label, settings.size === size, { size })),
+    },
+    toggle('Talking', 'chatty'),
+    toggle('Mute all sound', 'muted'),
     { type: 'separator' },
-    { label: 'Rajongói munka, nem hivatalos termék', enabled: false },
-    { label: 'Kilépés', click: () => app.quit() },
+    { label: 'Unofficial fan work · Voice: VOICEVOX:四国めたん', enabled: false },
+    { label: 'Quit', click: () => app.quit() },
   ]);
 }

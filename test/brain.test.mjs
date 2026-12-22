@@ -61,12 +61,12 @@ test('enough shots end in reflux, and it sobers her up', () => {
   brain.y = 800;
   for (let i = 0; i < 12 && !events.includes('reflux'); i++) {
     brain.set('idle');
-    brain.act('shot');
+    brain.act('drink', 'hellquila');
     run(brain, 10, () => brain.state !== 'drink');
     if (brain.state === 'queasy') run(brain, 3, () => brain.state === 'reflux');
   }
   assert.equal(brain.state, 'reflux');
-  assert.equal(brain.act('shot'), false);
+  assert.equal(brain.act('drink', 'hellquila'), false);
   run(brain, 5, () => brain.state !== 'reflux');
   assert.ok(events.includes('relieved'));
   assert.ok(brain.drunk < 50);
@@ -93,4 +93,29 @@ test('comes back inside when its display disappears', () => {
   run(brain, 5, () => brain.state !== 'fall');
   assert.ok(brain.x <= 910);
   assert.equal(brain.y, 800);
+});
+
+test('dances while music plays, and goes back to it after a drink', () => {
+  const { brain, events } = make();
+  brain.y = 800;
+  brain.set('idle');
+  brain.setMusic(true);
+  assert.equal(brain.state, 'dance');
+  brain.act('drink', 'hellmouth');
+  run(brain, 10, () => brain.state === 'dance');
+  assert.equal(brain.state, 'dance');
+  assert.ok(events.includes('drank'));
+  brain.setMusic(false);
+  assert.equal(brain.state, 'idle');
+});
+
+test('a shot rush pours one glass after another', () => {
+  const { brain, events } = make();
+  brain.y = 800;
+  brain.set('idle');
+  brain.drink = 'hellmouth';
+  brain.act('rush');
+  run(brain, 20, () => brain.state === 'savour');
+  assert.equal(events.filter((e) => e === 'drink').length, 5);
+  assert.ok(brain.drunk > 38);
 });

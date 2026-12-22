@@ -102,12 +102,29 @@ const flick = `
   <path d="M40,-484 C60,-474 56,-450 74,-442 C64,-438 56,-441 52,-446 C54,-430 66,-422 76,-424 C68,-412 50,-412 42,-424 C36,-434 38,-450 40,-464Z" fill="url(#gHair)" ${hairLine}/>
   <path d="M53,-452 C58,-445 64,-442 72,-442 C64,-439 57,-441 52,-446Z M43,-426 C52,-416 64,-420 74,-424 C67,-413 51,-413 43,-426Z" fill="${TIP}"/>`;
 
+// Fingers are thick rounded strokes over a slightly thicker outline.
+const fingers = (d, width = 5.6) => `
+  <path d="${d}" fill="none" ${outline('#9c4a55', width + 3.2)}/><path d="${d}" fill="none" ${outline(SKIN, width)}/>`;
+const palmShape = `<path d="M-7,55 C-10,62 -9,72 -3,74 H4 C10,71 10,62 7,55Z" fill="${SKIN}" ${skinLine}/>`;
+const hands = {
+  relaxed: `<path d="M-5.500,56 C-8,68 -6,76 -2,77 C3,78 8,70 5.500,56Z" fill="${SKIN}" ${skinLine}/>
+    <path d="M-2.500,76 L-2,69 M1,76.500 L1,70" fill="none" ${skinLine} stroke-width="1.200"/>`,
+  fist: `<path d="M-6,55 C-13,62 -13,75 -5,79 C4,82 12,76 11,66 L7,55Z" fill="${SKIN}" ${skinLine}/>
+    <path d="M-6,79 L-5,70 M-1,80 L0,71 M5,79 L5,70 M-10,66 C-4,62 3,64 7,68" fill="none" ${skinLine} stroke-width="1.400"/>`,
+  point: `${fingers('M-3,72 L-5,99 M7,64 L16,76')}
+    <path d="M-7,55 C-11,62 -10,75 -4,78 C4,81 11,76 10,66 L7,55Z" fill="${SKIN}" ${skinLine}/>
+    <path d="M2,79 L2,71 M7,77 L6,70 M-3,78 L-3,72" fill="none" ${skinLine} stroke-width="1.400"/>`,
+  victory: `${fingers('M-3,70 L-10,97 M4,70 L9,98')}
+    <path d="M-7,55 C-11,62 -10,74 -4,77 C4,80 11,75 10,66 L7,55Z" fill="${SKIN}" ${skinLine}/><path d="M-8,64 C-2,61 4,63 6,69" fill="none" ${skinLine} stroke-width="1.400"/>`,
+  spread: `${fingers('M-6,68 L-15,84 M-2,72 L-5,95 M3,72 L6,95 M7,69 L16,87 M-6,60 L-18,66')}${palmShape}
+    <path d="M-5.500,68 H6" fill="none" stroke="${SKIN}" stroke-width="7"/>`,
+};
+
 const arm = (side, palm) => `
   <g id="arm${side}" data-part="body">
     <g id="fore${side}">
-      <path d="M-5.500,56 C-8,68 -6,76 -2,77 C3,78 8,70 5.500,56Z" fill="${SKIN}" ${skinLine}/>
-      <path d="M-2.500,76 L-2,69 M1,76.500 L1,70" fill="none" ${skinLine} stroke-width="1.200"/>
-      <g id="palm${side}">${palm}</g>
+      <g id="hand${side}">${Object.entries(hands).map(([k, m]) => `<g id="hand-${k}${side}"${side === 'L' ? ' transform="scale(-1,1)"' : ''}>${m}</g>`).join('')}
+        <g id="palm${side}">${palm}</g></g>
       ${side === 'R' ? glass : ''}
       <path d="M-9,-6 C-10,18 -8,40 -7.500,57 C-3,60 3,60 7.500,57 C8,40 10,18 9,-6Z" fill="${BLACK}" ${line} stroke-width="2.6"/>
       <path d="M-6,51 H6" ${stitch}/><path d="M-4,4 C-5,18 -4,30 -3.500,42" fill="none" stroke="#5a525c" stroke-width="2" stroke-linecap="round"/>
@@ -167,6 +184,14 @@ const eye = (side, x, iris, flip) => `
       <path id="squeeze${side}" d="M${flip * 12},-9 L${flip * -9},0 L${flip * 12},9"/>
       <path id="dizzy${side}" d="M0,0 C3,-3 6,1 3,5 C-1,9 -8,5 -7,-2 C-6,-10 5,-13 11,-6 C15,0 12,10 5,14" stroke-width="2.600"/>
     </g>
+    <circle id="blank${side}" r="16.500" fill="#fff" ${outline(INK, 3)}/>
+    <g id="dot${side}"><circle cy="4" r="5" fill="${INK}"/><circle cx="1.500" cy="2.500" r="1.300" fill="#fff"/></g>
+    <g id="crazy${side}">
+      <path d="M-17,2 C-18,-13 -9,-21 1,-20 C12,-20 18,-10 17,3 C15,14 8,19 0,19 C-9,19 -15,13 -17,2Z" fill="#fffafc" ${outline(INK, 2.6)}/>
+      <g id="rings${side}"><ellipse rx="11" ry="9.500" fill="#4a0a24"/>
+        <path d="M-7.500,0 C-7,-7 7,-7 7.500,0 C7,6 -5,7 -5,1 C-4,-4 5,-4 4.500,1 C3,4 -1,3 -1.500,1" fill="none" ${outline('#ff4d78', 1.7)}/></g>
+      <g transform="scale(${flip},1)"><path d="M-12,-17 C-3,-26 14,-22 18,-6 L25,-9 M18,-4 L25,-2 M12,14 l6,4" fill="none" ${outline(INK, 3.4)}/></g>
+    </g>
   </g>`;
 const brow = (side, x, flip) => `<g id="brow${side}"><path transform="translate(${x},-483) scale(${flip},1)" d="M-10,1 C-3,-4 6,-4 13,1 C6,-1.500 -3,-1.500 -10,1Z" fill="#7a2c48" ${outline('#7a2c48', 1.2)}/></g>`;
 
@@ -187,9 +212,15 @@ const MOUTHS = {
   smirk: `<path d="M-8,0 C-2,4 6,2 10,-5" fill="none" ${mouthLine}/>`,
   open: `<path d="M-10,-5 C-4,-3 4,-3 10,-5 C11,5 6,10 0,10 C-6,10 -11,5 -10,-5Z" fill="${GOO}" ${mouthLine}/><path d="M-7.500,-4 L-5.500,0 L-3.500,-3.500Z" fill="#fff"/>`,
   laugh: `<path d="M-14,-7 C-5,-4 5,-4 14,-7 C15,6 8,13 0,13 C-8,13 -15,6 -14,-7Z" fill="${GOO}" ${mouthLine}/><path d="M-10.500,-6 L-8,-1 L-5.500,-5Z M10.500,-6 L8,-1 L5.500,-5Z" fill="#fff"/>`,
+  grin: `<path d="M-17,-6 C-6,1 6,1 17,-6 C16,5 9,11 0,11 C-9,11 -16,5 -17,-6Z" fill="#fff" ${mouthLine}/><path d="M-14.500,1 C-5,5.500 5,5.500 14.500,1 M-10,-2.500 V7 M-5,-1 V10 M0,-.5 V11 M5,-1 V10 M10,-2.500 V7" fill="none" ${outline('#5a1830', 1.2)}/>`,
+  puff: `<path d="M-4,1 C-2,-2 2,-2 4,1 M-4,1 l-2,-1 M4,1 l2,-1" fill="none" ${mouthLine}/>`,
   small: `<ellipse cy="1" rx="3.500" ry="4.200" fill="${GOO}" ${mouthLine}/>`,
   pout: `<path d="M-5,3 C-3,-2 3,-2 5,3" fill="none" ${mouthLine}/>`,
   wavy: `<path d="M-11,1 q3.600,-5 7.300,0 t7.300,0 t7.300,0" fill="none" ${mouthLine}/>`,
+  huge: `<path d="M-17,-11 C-7,-7 7,-7 17,-11 C19,2 13,11 0,11.500 C-13,11 -19,2 -17,-11Z" fill="${GOO}" ${mouthLine}/><path d="M-9,8 C-5,1 5,1 9,8 C4,11 -4,11 -9,8Z" fill="#b8325f"/>`,
+  crescent: `<path d="M-19,-9 C-9,0 9,0 19,-9 C17,8 8,12 0,12 C-8,12 -17,8 -19,-9Z" fill="${GOO}" ${mouthLine}/>`,
+  fang: `<path d="M-9,-4 L12,-9 C11,3 6,10 0,11 C-5,8 -8,2 -9,-4Z" fill="${GOO}" ${mouthLine}/><path d="M7,-8 L8,-2 L11,-8.500Z" fill="#fff"/>`,
+  agape: `<path d="M-6,-6 C-2,-7 2,-7 6,-6 L9,9 C3,11 -3,11 -9,9Z" fill="${GOO}" ${mouthLine}/>`,
   wide: `<ellipse cy="2" rx="9" ry="10.500" fill="${GOO}" ${mouthLine}/>`,
 };
 
@@ -197,13 +228,30 @@ const BANGS = 'M-54,-438 C-63,-454 -71,-478 -67,-502 C-61,-533 -31,-547 0,-547 C
 
 const FACE = 'M-47,-482 C-49,-454 -45,-438 -30,-425 C-19,-416 -8,-410 0,-409 C8,-410 19,-416 30,-425 C45,-438 49,-454 47,-482 C46,-522 -46,-522 -47,-482Z';
 
+// Seen from above when her head hangs: nothing but hair.
+const CROWN = 'M-62,-478 C-66,-522 -40,-547 0,-547 C40,-547 66,-522 62,-478 C70,-450 60,-424 74,-398 C64,-398 56,-404 51,-412 C52,-400 46,-390 38,-386 C36,-394 32,-400 27,-404 C24,-392 14,-382 3,-380 C5,-388 3,-396 -2,-402 C-8,-392 -20,-384 -32,-386 C-28,-394 -30,-402 -34,-408 C-42,-398 -58,-394 -72,-400 C-60,-424 -70,-450 -62,-478Z';
+const crown = `
+  <path d="${CROWN}" fill="url(#gHair)" ${hairLine}/>
+  <clipPath id="clipCrown"><path d="${CROWN}"/></clipPath>
+  <g clip-path="url(#clipCrown)"><path d="M-80,-412 L-50,-404 L-34,-396 L-14,-394 L4,-390 L26,-392 L46,-398 L80,-410 V-370 H-80Z" fill="${TIP}"/></g>
+  <path d="M0,-546 C-10,-520 -34,-500 -36,-440 M0,-546 C-4,-500 -12,-470 -8,-420 M0,-546 C12,-510 30,-490 30,-430 M0,-546 C30,-530 48,-500 48,-444 M0,-546 C-34,-530 -52,-500 -52,-446" fill="none" ${outline(HAIR_DARK, 2.4)}/>
+  <path d="M5,-540 C20,-520 22,-480 10,-440 C8,-470 2,-500 5,-540Z" fill="#fff6f8" ${hairLine} stroke-width="1.400"/>`;
+
+// The silliest of her forms: a flat pink something with one hand.
+const BLOB = 'M-64,-412 C-62,-452 -34,-474 0,-474 C34,-474 62,-452 64,-412 C70,-392 92,-372 118,-366 C108,-352 98,-350 92,-352 C116,-320 138,-280 132,-244 C140,-236 148,-236 156,-238 C146,-214 134,-208 124,-210 C140,-160 128,-110 96,-88 C108,-72 104,-52 88,-44 C84,-26 64,-10 40,-8 C34,-22 24,-22 18,-4 H-24 C-28,-22 -38,-20 -44,-8 C-70,-12 -88,-28 -90,-48 C-106,-56 -108,-74 -98,-90 C-128,-114 -138,-160 -124,-212 C-134,-210 -146,-216 -156,-240 C-148,-236 -140,-238 -132,-246 C-136,-284 -114,-322 -92,-352 C-98,-350 -108,-352 -118,-366 C-92,-372 -70,-392 -62,-420Z';
+const blob = `
+  <path d="${BLOB}" fill="${HAIR}" ${hairLine} stroke-width="3"/>
+  <path d="M-28,-372 C-30,-362 -30,-350 -27,-340 C-22,-340 -21,-362 -22,-372Z M22,-372 C20,-362 21,-344 25,-340 C30,-346 30,-362 28,-372Z" fill="#fff" ${hairLine} stroke-width="1.600"/>
+  <g transform="translate(-6,-300)"><path d="M-30,16 C-36,2 -22,-8 -8,-10 C-2,-16 6,-16 6,-9 L30,-14 C38,-14 38,-4 30,-3 L12,0 C14,8 6,16 -4,15 C-12,24 -24,26 -30,16Z" fill="${SKIN}" ${skinLine} stroke-width="2.4"/>
+    <path d="M12,0 L2,1 M8,8 L0,8" fill="none" ${skinLine}/></g>`;
+
 const MARKUP = `${DEFS}
 <g transform="translate(${VIEW.footX},${VIEW.footY})">
   <ellipse id="shadow" rx="60" ry="8" fill="#17101a" opacity=".22"/>
   <g id="puddle" opacity="0"><path d="M-34,3 C-40,-7 0,-12 28,-9 C54,-15 112,-8 106,4 C96,12 -26,11 -34,3Z" fill="${GOO}"/>
     <path d="M0,-3 h16 M40,-4 h30 M80,0 h10" stroke="${HAIR}" stroke-width="3" stroke-linecap="round"/></g>
   <g id="figure">
-    <path d="M-60,-470 H60 L52,-262 H-52Z" fill="url(#gBack)"/>
+    <path id="hairFill" d="M-60,-470 H60 L52,-262 H-52Z" fill="url(#gBack)"/>
     <g id="hairBackL" data-part="hair">${mirrored(back('BackL'))}</g>
     <g id="hairBackR" data-part="hair">${back('BackR')}</g>
     <g id="tailGroup" data-part="body"><path id="tail" fill="#54464d" ${line}/><path id="spots" fill="#968990"/></g>
@@ -274,10 +322,12 @@ const MARKUP = `${DEFS}
         <path d="M-14,-546 C-22,-562 -8,-572 6,-566 C-2,-565 -6,-558 -4,-547 M4,-547 C8,-558 18,-560 24,-553 C17,-554 13,-551 12,-545" fill="${HAIR}" ${hairLine}/>
         <g opacity=".75">${brow('L', -23, -1)}${brow('R', 23, 1)}</g>
       </g>
+      <g id="crown">${crown}</g>
     </g>
     ${arm('L', `<path d="M-4.500,65 H4.500 L3,68 L1.500,65 L0,68 L-1.500,65 L-3,68 L-4.500,65 C-3,72 3,72 4.500,65" fill="${GOO}" stroke="#fff" stroke-width=".9"/>`)}
     ${arm('R', `<ellipse cy="66" rx="4.200" ry="2.800" fill="#fff" stroke="${INK}" stroke-width="1.200"/><circle cy="66" r="1.700" fill="#e02f55"/>`)}
   </g>
+  <g id="blob" data-part="head">${blob}</g>
   <path id="stream" fill="url(#gGoo)" ${outline(GOO, 2)}/>
   <path id="streamLight" fill="none" ${outline('#ff9cc4', 3)}/>
   <g id="fx"></g>
@@ -315,8 +365,9 @@ export function reach(side, x, y) {
 
 export const REST = {
   lift: 0, lean: 0, squash: 0, headTilt: 0, headY: 0, faceX: 0, faceY: 0, lookX: 0, lookY: 0,
-  armL: 14, armR: -14, foreL: -6, foreR: 6, legL: 0, legR: 0, shinL: 0, shinR: 0, legLY: 0, legRY: 0, x: 0, spin: 1, hipX: 0, brow: 0, browTilt: 0,
-  lid: 0, blush: 0.5, green: 0, gloom: 0, hair: 0, tailUp: 0, pivotY: 0, shadow: 1, puddle: 0,
+  armL: 14, armR: -14, foreL: -6, foreR: 6, legL: 0, legR: 0, shinL: 0, shinR: 0, legLY: 0, legRY: 0, x: 0, spin: 1, hipX: 0, brow: 0, browTilt: 0, iris: 1,
+  lid: 0, blush: 0.5, green: 0, gloom: 0, hair: 0, tailUp: 0, pivotY: 0, shadow: 1, puddle: 0, puddleX: 0, puddleSize: 1,
+  zoom: 1, ears: 0, handSize: 1,
 };
 
 const TAIL_POINTS = 15;
@@ -330,6 +381,7 @@ export function createCharacter(svg) {
   const now = { ...REST };
   const hair = { angle: 0, speed: 0 };
   let clock = 0;
+  let bowed = false;
 
   const show = (node, on) => { node.style.display = on ? '' : 'none'; };
   const move = (node, x, y, angle = 0) => {
@@ -337,7 +389,8 @@ export function createCharacter(svg) {
   };
   const turn = (node, angle, x, y) => node.setAttribute('transform', `rotate(${angle.toFixed(2)},${x},${y})`);
 
-  // pose: target values (see REST), eyes: open|love|happy|shut|squeeze|dizzy (eyesL/eyesR for one side), mouth: a key of MOUTHS
+  // pose: target values (see REST), eyes: open|love|happy|shut|squeeze|dizzy|blank|dot|crazy (eyesL/eyesR for one side),
+  // mouth: a key of MOUTHS, hands: a key of hands (handL/handR for one side)
   function update(pose, dt) {
     clock += dt;
     const ease = 1 - Math.exp(-dt * (pose.speed ?? 14));
@@ -355,16 +408,35 @@ export function createCharacter(svg) {
       `translate(${now.x.toFixed(2)},${(-now.lift).toFixed(2)}) rotate(${now.lean.toFixed(2)},0,${now.pivotY.toFixed(1)}) scale(${(sx * now.spin).toFixed(3)},${sy.toFixed(3)})`);
     el.shadow.setAttribute('opacity', (0.22 * Math.max(0, now.shadow)).toFixed(3));
     el.puddle.setAttribute('opacity', now.puddle.toFixed(2));
+    el.puddle.setAttribute('transform', `translate(${now.puddleX.toFixed(1)},0) scale(${now.puddleSize.toFixed(2)})`);
+    el.figure.style.visibility = pose.blob ? 'hidden' : '';
+    show(el.blob, pose.blob);
+    if (pose.blob) el.blob.setAttribute('transform', `translate(0,${(-now.lift).toFixed(2)}) rotate(${now.lean.toFixed(2)}) scale(${sx.toFixed(3)},${sy.toFixed(3)})`);
 
-    turn(el.hairBackL, h + breeze, -10, -480);
-    turn(el.hairBackR, h - breeze, 10, -480);
-    turn(el.earL, h * 0.9 + breeze * 2, -50, -484);
-    turn(el.earR, h * 0.9 - breeze * 2, 50, -484);
+    // With her head down the long hair sinks along, and the arms lie beneath it.
+    const sink = pose.bowed ? now.headY : 0;
+    move(el.hairFill, 0, sink);
+    el.hairBackL.setAttribute('transform', `translate(0,${sink.toFixed(1)}) rotate(${(h + breeze).toFixed(2)},-10,-480)`);
+    el.hairBackR.setAttribute('transform', `translate(0,${sink.toFixed(1)}) rotate(${(h - breeze).toFixed(2)},10,-480)`);
+    if (Boolean(pose.bowed) !== bowed) {
+      bowed = Boolean(pose.bowed);
+      if (bowed) {
+        el.head.before(el.armL, el.armR);
+        el.figure.after(el.puddle);
+      }
+      else {
+        el.head.after(el.armL, el.armR);
+        el.figure.before(el.puddle);
+      }
+    }
+    turn(el.earL, h * 0.9 + breeze * 2 + now.ears, -50, -484);
+    turn(el.earR, h * 0.9 - breeze * 2 - now.ears, 50, -484);
     // Hips swing against the shoulders: a shear keeps her feet and head in place.
     el.torso.setAttribute('transform', `rotate(${(now.hipX * 0.35).toFixed(2)},0,-390)`);
     el.tailGroup.setAttribute('transform', `rotate(${(now.hipX * 0.6).toFixed(2)},0,-390)`);
     turn(el.bell, h * 1.2 + breeze * 2, 0, -391);
-    el.head.setAttribute('transform', `translate(0,${now.headY.toFixed(2)}) rotate(${now.headTilt.toFixed(2)},0,${CHIN}) translate(0,${CHIN * (1 - HEAD_SCALE)}) scale(${HEAD_SCALE})`);
+    const size = HEAD_SCALE * now.zoom;
+    el.head.setAttribute('transform', `translate(0,${now.headY.toFixed(2)}) rotate(${now.headTilt.toFixed(2)},0,${CHIN}) translate(0,${(CHIN * (1 - size)).toFixed(2)}) scale(${size.toFixed(3)})`);
     // Face, hair and horns slide by different amounts, which reads as turning the head.
     move(el.face, now.faceX, now.faceY);
     move(el.bangs, now.faceX * 0.4, now.faceY * 0.3);
@@ -381,18 +453,24 @@ export function createCharacter(svg) {
       move(el[`leg${side}`], l[0] - now.hipX * 0.9, l[1] - now[`leg${side}Y`], now[`leg${side}`] - now.hipX * 0.42);
       move(el[`shin${side}`], 0, THIGH, now[`shin${side}`]);
       move(el[`iris${side}`], now.lookX, now.lookY);
+      el[`iris${side}`].setAttribute('transform', `${el[`iris${side}`].getAttribute('transform')} scale(${now.iris.toFixed(3)})`);
       const lid = Math.max(0, Math.min(1, pose.blink ? 1 : now.lid)) * 26;
       move(el[`lid${side}`], 0, lid);
       move(el[`lash${side}`], 0, lid * 0.8);
       const look = pose[`eyes${side}`] ?? pose.eyes ?? 'open';
-      for (const kind of ['open', 'happy', 'shut', 'squeeze', 'dizzy']) show(el[kind + side], look === kind || (kind === 'open' && look === 'love'));
+      for (const kind of ['open', 'happy', 'shut', 'squeeze', 'dizzy', 'blank', 'dot', 'crazy']) show(el[kind + side], look === kind || (kind === 'open' && look === 'love'));
       show(el[`love${side}`], look === 'love');
+      if (look === 'crazy') move(el[`rings${side}`], now.lookX * 0.6, now.lookY * 0.6, clock * 260);
+      const hand = pose[`hand${side}`] ?? pose.hands ?? 'relaxed';
+      for (const kind in hands) show(el[`hand-${kind}${side}`], hand === kind);
+      el[`hand${side}`].setAttribute('transform', `translate(0,${(56 * (1 - now.handSize)).toFixed(2)}) scale(${now.handSize.toFixed(3)})`);
       const out = side === 'L' ? -1 : 1;
       turn(el[`brow${side}`], now.browTilt * out, out * 23, -483);
       el[`brow${side}`].setAttribute('transform', `translate(${(now.faceX * 0.5).toFixed(2)},${(-now.brow).toFixed(2)}) ${el[`brow${side}`].getAttribute('transform')}`);
-      show(el[`palm${side}`], Math.abs(now[`arm${side}`]) > 80);
+      show(el[`palm${side}`], ['relaxed', 'spread'].includes(hand) && Math.abs(now[`arm${side}`]) > 80);
     }
     for (const kind in MOUTHS) show(el[`mouth-${kind}`], (pose.mouth ?? 'smile') === kind);
+    show(el.crown, pose.bowed);
     show(el.drip, pose.drip);
     show(el.glass, pose.glass);
     if (pose.liquor) el.liquor.setAttribute('fill', pose.liquor);
@@ -402,12 +480,12 @@ export function createCharacter(svg) {
     el.gloom.setAttribute('opacity', now.gloom.toFixed(2));
     show(el.stream, pose.stream);
     show(el.streamLight, pose.stream);
-    if (pose.stream) drawStream(pose.stream);
+    if (pose.stream) drawStream(pose.stream, pose.column);
     drawTail();
   }
 
-  // The reflux: a glossy, wobbling stream from her mouth to the floor. amount runs from 0 to 1.
-  function drawStream(amount) {
+  // The reflux: a glossy, wobbling stream from her mouth to the floor, or a straight column. amount runs from 0 to 1.
+  function drawStream(amount, column) {
     const box = el['mouth-wide'].getBoundingClientRect();
     const view = svg.getBoundingClientRect();
     const unit = VIEW.w / view.width;
@@ -418,9 +496,9 @@ export function createCharacter(svg) {
     const light = [];
     for (let i = 0; i <= 14; i++) {
       const t = i / 14;
-      const x = fromX + 46 * Math.sqrt(t) + Math.sin(clock * 17 - i * 0.9) * 3.5 * t;
+      const x = fromX + (column ? 0 : 46 * Math.sqrt(t)) + Math.sin(clock * 17 - i * 0.9) * (column ? 0.8 : 3.5) * t;
       const y = fromY + (4 - fromY) * t ** 1.5;
-      const width = (6 + 11 * t + Math.sin(clock * 23 - i * 1.7) * 2.5 * Math.min(1, t * 4)) * amount;
+      const width = ((column ? 13 : 6) + (column ? 3 : 11) * t + Math.sin(clock * 23 - i * 1.7) * 2.5 * Math.min(1, t * 4)) * amount;
       left.push([x - width, y]);
       right.unshift([x + width, y]);
       light.push([x - width * 0.4, y]);

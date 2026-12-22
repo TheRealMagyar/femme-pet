@@ -11,6 +11,16 @@ const SPEAKER = '四国めたん';
 const SWEET = { style: 'あまあま', speed: 1.08, pitch: 0.03, intonation: 1.35 };
 // Lines that are not in her usual sweet tone.
 const MOODS = {
+  creepy: { style: 'ささやき', speed: 0.85, pitch: -0.02, intonation: 0.8 },
+  puffed: { ...SWEET, style: 'ツンツン' },
+  rally: { ...SWEET, speed: 1.12, pitch: 0.05, intonation: 1.6 },
+  wheee: { ...SWEET, speed: 1.15, pitch: 0.07, intonation: 1.7 },
+  shocked: { ...SWEET, speed: 1.2, pitch: 0.07, intonation: 1.8 },
+  cackle: { ...SWEET, speed: 1.1, pitch: 0.05, intonation: 1.8 },
+  closeup: { ...SWEET, speed: 1.05, pitch: 0.04, intonation: 1.7 },
+  smug: { ...SWEET, speed: 0.95, pitch: 0, intonation: 1.2 },
+  flop: { ...SWEET, speed: 0.8, pitch: -0.02, intonation: 1.4 },
+  slump: { ...SWEET, speed: 0.8, pitch: -0.02, intonation: 1.4 },
   jealous: { style: 'ささやき', speed: 0.92, pitch: 0, intonation: 0.9 },
   tipsy: { ...SWEET, speed: 0.9, intonation: 1.6 },
   hiccup: { ...SWEET, speed: 1.3, pitch: 0.08 },

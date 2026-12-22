@@ -25,10 +25,29 @@ if (needsX11) {
 const VIEW = { w: 400, h: 690 };
 const SIZES = { small: 0.42, medium: 0.58, large: 0.8 };
 const VOLUMES = { Quiet: 0.25, Normal: 0.6, Loud: 1 };
-const DEFAULTS = { size: 'medium', muted: false, chatty: true, volume: 0.6, drunk: 0, songs: [] };
+const DEFAULTS = { size: 'medium', muted: false, chatty: true, effects: 'theme', volume: 0.6, drunk: 0, songs: [] };
 const AUDIO = ['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'opus'];
 const DRINKS = { hellmouth: 'Hellmouth (light)', hellquila: 'Hellquila (strong)', hellspirytus: 'Hellspirytus (deadly)', water: 'Water' };
-// What is playing: null, 'house' for the built-in track, or the path of a song.
+const SHOWS = {
+  fingerguns: 'Finger guns',
+  rally: 'Cheer me on',
+  wheee: 'Wheee!',
+  peace: 'Peace sign',
+  heart: 'Heart hands',
+  ponder: 'Think',
+  smug: 'Look smug',
+  shocked: 'Shocked',
+  puffed: 'Pout',
+  creepy: 'Creepy stare',
+  closeup: 'Way too close',
+  cackle: 'Mad laugh',
+  slump: 'Slump down',
+  flop: 'Flop on the floor',
+  blob: 'Pink blob',
+};
+const INTRO = path.join(__dirname, 'renderer', 'music', 'intro.mp3');
+const HAS_INTRO = fs.existsSync(INTRO);
+// What is playing: null, 'intro' or 'house' for the built-in songs, or the path of an added one.
 let playing = null;
 
 let win;
@@ -76,6 +95,7 @@ function start() {
   loadSettings();
   if (app.dock) app.dock.hide();
 
+  createStage();
   win = new BrowserWindow({
     ...windowSize(),
     show: false,
@@ -96,6 +116,7 @@ function start() {
     },
   });
   win.setAlwaysOnTop(true, 'floating');
+  win.on('closed', () => app.quit());
   if (!isLinux) win.setIgnoreMouseEvents(true);
   if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true);
 
@@ -130,8 +151,15 @@ function start() {
     return readBytes(path.join(__dirname, 'renderer', 'voice', `${id}.wav`));
   });
   // Only songs the user has added can be read.
-  ipcMain.handle('pet:song', (_e, id) => (settings.songs.includes(id) ? readBytes(id) : null));
+  ipcMain.handle('pet:song', (_e, id) => {
+    if (id === 'intro') return readBytes(INTRO);
+    return settings.songs.includes(id) ? readBytes(id) : null;
+  });
   ipcMain.on('pet:songEnded', () => {
+    if (playing === 'intro') {
+      playSong('intro');
+      return;
+    }
     const next = (settings.songs.indexOf(playing) + 1) % settings.songs.length;
     playSong(settings.songs[next] ?? null);
   });
@@ -140,6 +168,8 @@ function start() {
     dialog.showErrorBox('Femme Pet', `This song could not be played:\n${id ?? 'built-in track'}`);
   });
   ipcMain.on('pet:addSong', (_e, file) => addSongs([file]));
+
+  ipcMain.on('pet:stage', (_e, frame) => showStage(frame));
 
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
     screen.on(event, sendDisplays);
@@ -173,6 +203,63 @@ function change(patch) {
   refreshTray();
 }
 
+// The stage: a second, click-through window over the whole display, behind her.
+// It is created before hers and then only hidden: on Linux the order of creation is what keeps it below.
+let stage;
+let stageOn = false;
+let stageTimer;
+
+function createStage() {
+  stage = new BrowserWindow({
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    movable: false,
+    hasShadow: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false, spellcheck: false },
+  });
+  stage.setIgnoreMouseEvents(true);
+  // On macOS it gets the level right below hers.
+  stage.setAlwaysOnTop(true, 'floating', process.platform === 'darwin' ? -1 : 0);
+  if (process.platform === 'darwin') stage.setVisibleOnAllWorkspaces(true);
+  stage.webContents.on('will-navigate', (e) => e.preventDefault());
+  stage.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
+
+function showStage(frame) {
+  if (!frame) {
+    if (!stageOn || stageTimer) return;
+    stage.webContents.send('stage:frame', null);
+    stageTimer = setTimeout(() => {
+      stageTimer = null;
+      stageOn = false;
+      stage.hide();
+      // Nothing keeps drawing while there is no show.
+      stage.loadURL('about:blank').catch(() => {});
+    }, 700);
+    return;
+  }
+  clearTimeout(stageTimer);
+  stageTimer = null;
+  const area = screen.getDisplayNearestPoint({ x: Math.round(frame.x), y: Math.round(frame.y) }).workArea;
+  const now = stage.getBounds();
+  if (['x', 'y', 'width', 'height'].some((k) => now[k] !== area[k])) stage.setBounds(area);
+  if (!stageOn) {
+    stageOn = true;
+    stage.loadFile(path.join(__dirname, 'renderer', 'stage.html')).then(() => {
+      if (!stageOn) return;
+      stage.showInactive();
+      win.moveTop();
+    }, (err) => console.error('No stage:', err.message));
+  }
+  stage.webContents.send('stage:frame', { ...frame, x: frame.x - area.x, y: frame.y - area.y });
+}
+
 async function readBytes(file) {
   try {
     const data = await fs.promises.readFile(file);
@@ -184,7 +271,7 @@ async function readBytes(file) {
 
 function playSong(song) {
   playing = song;
-  send('pet:music', song && { builtIn: song === 'house', id: song });
+  send('pet:music', song && { house: song === 'house', id: song });
   refreshTray();
 }
 
@@ -218,6 +305,7 @@ function buildMenu() {
     {
       label: '🎵 Music',
       submenu: [
+        ...(HAS_INTRO ? [song('Drunken Goddess Reflux - Intro', 'intro')] : []),
         song('Last Call at the Bottomless Bar (built-in)', 'house'),
         ...settings.songs.map((file) => song(path.basename(file, path.extname(file)), file)),
         { type: 'separator' },
@@ -226,13 +314,19 @@ function buildMenu() {
         {
           label: 'Remove all songs',
           enabled: settings.songs.length > 0,
-          click: () => { if (playing !== 'house') playSong(null); change({ songs: [] }); },
+          click: () => { if (settings.songs.includes(playing)) playSong(null); change({ songs: [] }); },
         },
         { type: 'separator' },
         ...Object.entries(VOLUMES).map(([label, volume]) => radio(label, settings.volume === volume, { volume })),
       ],
     },
+    {
+      label: '✨ Stage effects',
+      submenu: [['For the intro song', 'theme'], ['For every song', 'all'], ['Off', 'off']]
+        .map(([label, effects]) => radio(label, settings.effects === effects, { effects })),
+    },
     { type: 'separator' },
+    { label: '🎭 Show me…', submenu: Object.entries(SHOWS).map(([id, name]) => act(name, 'show', id)) },
     act('💗 Headpat', 'pet'),
     act('👋 Come here', 'come'),
     act('🪑 Sit down', 'sit'),

@@ -1,0 +1,53 @@
+{
+  "name": "femme-pet",
+  "productName": "Femme Pet",
+  "version": "0.3.0",
+  "description": "Unofficial fan-made desktop pet of Femme Soule",
+  "author": "TheRealMagyar",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "dist": "electron-builder --publish never"
+  },
+  "build": {
+    "appId": "io.github.therealmagyar.femmepet",
+    "files": [
+      "src/**/*",
+      "build/icon.png"
+    ],
+    "artifactName": "FemmePet-${version}-${os}-${arch}.${ext}",
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Amusement"
+    },
+    "win": {
+      "target": [
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.entertainment",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

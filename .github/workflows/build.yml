@@ -1,0 +1,66 @@
+name: Build
+
+on:
+  push:
+    branches: [main, desktop-pet]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    services:
+      voicevox:
+        image: voicevox/voicevox_engine:cpu-latest
+        ports: ['50021:50021']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for the voice engine
+        run: curl -sS --fail --retry 40 --retry-delay 3 --retry-all-errors http://127.0.0.1:50021/version
+      - run: node tools/voices.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voices
+          path: src/renderer/voice/
+          if-no-files-found: error
+          retention-days: 3
+
+  build:
+    needs: voices
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: voices
+          path: src/renderer/voice/
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FemmePet-${{ runner.os }}
+          path: |
+            dist/*.AppImage
+            dist/*.exe
+            dist/*.dmg
+          if-no-files-found: error
+          retention-days: 30

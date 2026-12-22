@@ -69,7 +69,7 @@ export class Brain {
     else if (this.y < this.floor()) this.set('fall');
   }
 
-  margin() { return 60 * this.scale; }
+  margin() { return 90 * this.scale; }
 
   touched() {
     this.ignored = 0;

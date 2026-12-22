@@ -10,10 +10,10 @@
   #stage [data-part] { cursor: grab; }
   .held #stage [data-part] { cursor: grabbing; }
   #bubble {
-    position: fixed; left: 50%; top: 1.5vh; max-width: 84vw; box-sizing: border-box;
+    position: fixed; left: 50%; top: 1.5vh; width: max-content; max-width: 94vw; box-sizing: border-box;
     transform: translateX(-50%) scale(.9); opacity: 0; transition: opacity .15s, transform .15s;
-    padding: 2.6vw 4vw; border-radius: 5vw; border: .9vw solid #3a1430; background: #fff7fb; color: #3a1430;
-    font: 700 4.7vw/1.25 system-ui, "Segoe UI", "Noto Sans", sans-serif; text-align: center;
+    padding: 2vw 4vw; border-radius: 5vw; border: .9vw solid #3a1430; background: #fff7fb; color: #3a1430;
+    font: 700 5.4vw/1.25 system-ui, "Segoe UI", "Noto Sans", sans-serif; text-align: center;
     text-wrap: balance; pointer-events: none;
   }
   #bubble.on { opacity: 1; transform: translateX(-50%); }

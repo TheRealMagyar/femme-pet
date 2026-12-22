@@ -22,8 +22,8 @@ if (needsX11) {
 }
 
 // Size of the drawing area at 100%; must match the viewBox in character.js.
-const VIEW = { w: 360, h: 420 };
-const SIZES = { small: 0.55, medium: 0.75, large: 1 };
+const VIEW = { w: 400, h: 690 };
+const SIZES = { small: 0.42, medium: 0.58, large: 0.8 };
 const DEFAULTS = { size: 'medium', muted: false, chatty: true, drunk: 0 };
 
 let win;

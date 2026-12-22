@@ -1,5 +1,5 @@
 import { Brain, clamp } from './brain.js';
-import { createCharacter, VIEW } from './character.js';
+import { createCharacter, EYE_Y, VIEW } from './character.js';
 import { LINES } from './lines.js';
 import { poseFor } from './pose.js';
 import { play, sound } from './sfx.js';
@@ -11,7 +11,7 @@ const character = createCharacter(stage);
 const fx = character.el.fx;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-let scale = 0.75;
+let scale = 0.58;
 let chatty = true;
 let cursor = { x: 0, y: 0 };
 let grip = null;
@@ -65,6 +65,13 @@ function stepParticles(dt) {
     p.node.setAttribute('opacity', Math.min(1, (p.life - p.age) * 3).toFixed(2));
   }
 }
+// Centre of a drawn part, in drawing coordinates.
+function pointOf(node) {
+  const r = node.getBoundingClientRect();
+  return { x: (r.left + r.width / 2) / scale - VIEW.footX, y: (r.top + r.height / 2) / scale - VIEW.footY };
+}
+const headAt = () => pointOf(character.el.face);
+const above = (width) => [headAt().x + spread(width), headAt().y - 70];
 const spread = (size) => (Math.random() - 0.5) * size;
 
 let emitTimer = 0;
@@ -74,23 +81,26 @@ function ambientParticles(dt) {
   switch (brain.state) {
     case 'petted':
       emitTimer = 0.3;
-      spawn('heart', spread(130), -225, { vx: spread(30) });
+      spawn('heart', ...above(150), { vx: spread(30) });
       break;
     case 'sleep':
       emitTimer = 1.5;
-      spawn('z', 58, -190, { vx: 14, vy: -26, life: 2.4 });
+      spawn('z', headAt().x + 70, headAt().y - 60, { vx: 14, vy: -26, life: 2.4 });
       break;
     case 'dizzy':
       emitTimer = 0.28;
-      spawn('star', spread(120), -235, { vx: spread(60), vy: -22, life: 0.9 });
+      spawn('star', ...above(140), { vx: spread(60), vy: -22, life: 0.9 });
       break;
     case 'reflux':
       emitTimer = 0.03;
-      if (brain.time < 2) spawn('goo', 34 + spread(10), -132, { vx: 26 + spread(40), vy: 40, gravity: 900 });
+      if (brain.time < 1.9) {
+        const mouth = pointOf(character.el['mouth-wide']);
+        spawn('goo', mouth.x + spread(8), mouth.y + 4, { vx: 6 + spread(30), vy: 60, gravity: 1100 });
+      }
       break;
     default:
       emitTimer = 0.2;
-      if (brain.drunk > 45 && Math.random() < 0.12) spawn('bubble', spread(100), -215, { vx: spread(20), life: 1.2 });
+      if (brain.drunk > 45 && Math.random() < 0.12) spawn('bubble', ...above(120), { vx: spread(20), life: 1.2 });
   }
 }
 
@@ -227,12 +237,12 @@ function updateHit(origin) {
 }
 
 // Linux cannot pass clicks through by pixel, so there the window is cut to her outline boxes.
-const SHAPED = ['head', 'torso', 'hairBackL', 'hairBackR', 'armL', 'armR', 'legL', 'legR', 'tail', 'shadow'];
+const SHAPED = ['head', 'torso', 'hairBackL', 'hairBackR', 'armL', 'armR', 'legL', 'legR', 'tailGroup', 'shadow'];
 const GRID = 24;
 let lastShape = '';
 function updateShape() {
   const nodes = SHAPED.map((id) => character.el[id]);
-  if (bubble.classList.contains('on')) nodes.push(bubble);
+  if (getComputedStyle(bubble).opacity > 0) nodes.push(bubble);
   if (character.now.puddle > 0.02) nodes.push(character.el.puddle);
   nodes.push(...particles.map((p) => p.node));
   // Snapped to a grid, so the outline changes rarely: each change makes the window flicker a little.
@@ -272,7 +282,7 @@ function frame(now) {
   swingSpeed += ((pull - swing) * 90 - swingSpeed * 7) * dt;
   swing = clamp(swing + swingSpeed * dt, -26, 26);
 
-  const eyeY = brain.y - 168 * scale;
+  const eyeY = brain.y + EYE_Y * scale;
   const dx = cursor.x - brain.x;
   const dy = cursor.y - eyeY;
   const far = Math.max(140, Math.hypot(dx, dy));

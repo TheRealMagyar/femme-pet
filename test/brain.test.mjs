@@ -30,7 +30,7 @@ test('a hard throw bounces off the wall and stays on screen', () => {
   brain.release();
   assert.equal(brain.vx, 2200);
   run(brain, 8, () => {
-    assert.ok(brain.x <= 940 && brain.x >= 60);
+    assert.ok(brain.x <= 910 && brain.x >= 90);
     return brain.state !== 'fall';
   });
   assert.ok(events.includes('thrown') && events.includes('bump'));
@@ -51,7 +51,7 @@ test('walking never leaves the display', () => {
   brain.y = 800;
   brain.set('walk', 200);
   run(brain, 60, () => {
-    assert.ok(brain.x >= 60 && brain.x <= 940);
+    assert.ok(brain.x >= 90 && brain.x <= 910);
     return false;
   });
 });
@@ -91,6 +91,6 @@ test('comes back inside when its display disappears', () => {
   brain.set('idle');
   brain.setDisplays([LEFT]);
   run(brain, 5, () => brain.state !== 'fall');
-  assert.ok(brain.x <= 940);
+  assert.ok(brain.x <= 910);
   assert.equal(brain.y, 800);
 });

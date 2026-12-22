@@ -3,7 +3,8 @@ name: Build
 on:
   push:
     branches: [main, desktop-pet]
-    paths-ignore: ['**.md']
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
 permissions:
@@ -64,3 +65,37 @@ jobs:
             dist/*.dmg
           if-no-files-found: error
           retention-days: 30
+
+  # A pushed version tag also becomes a release with the packages attached.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: FemmePet-*
+          path: packages
+          merge-multiple: true
+      - name: Publish
+        run: |
+          cat > notes.md <<'NOTES'
+          | System | File |
+          | --- | --- |
+          | macOS (Apple silicon and Intel) | `.dmg` |
+          | Windows | `.exe`, runs without installing |
+          | Linux | `.AppImage` |
+
+          The packages are not signed, so the first start needs a confirmation:
+          - **macOS:** after the blocked start, System Settings → Privacy & Security → *Open Anyway*
+          - **Windows:** *More info* → *Run anyway*
+          - **Linux:** `chmod +x FemmePet-*.AppImage`
+
+          Unofficial fan work. Voice: VOICEVOX:四国めたん
+          NOTES
+          gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --title "Femme Pet ${GITHUB_REF_NAME#v}" --notes-file notes.md

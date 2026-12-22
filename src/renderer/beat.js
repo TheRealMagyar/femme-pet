@@ -11,9 +11,11 @@ export function findBeat(samples, rate) {
 
   // Loudness jumps, in the bass (kick drum) and over the whole range.
   const onset = new Float32Array(count);
+  const kick = new Float32Array(count);
   const smooth = 1 - Math.exp((-2 * Math.PI * 150) / rate);
   let low = 0;
   let lastLow = 0;
+  let lastBass = 0;
   let lastAll = 0;
   for (let i = 0; i < count; i++) {
     let bass = 0;
@@ -26,6 +28,8 @@ export function findBeat(samples, rate) {
     const lowLevel = Math.log(1e-4 + bass / HOP);
     const allLevel = Math.log(1e-4 + all / HOP);
     onset[i] = Math.min(3, Math.max(0, lowLevel - lastLow)) + 0.5 * Math.min(3, Math.max(0, allLevel - lastAll));
+    kick[i] = Math.max(0, Math.sqrt(bass / HOP) - lastBass);
+    lastBass = Math.sqrt(bass / HOP);
     lastLow = lowLevel;
     lastAll = allLevel;
   }
@@ -33,7 +37,7 @@ export function findBeat(samples, rate) {
   const mean = onset.reduce((a, b) => a + b, 0) / count;
   for (let i = 0; i < count; i++) onset[i] -= mean;
 
-  // How strongly the jumps repeat at a given tempo, and where in the cycle they fall.
+  // How strongly the jumps repeat at a given tempo.
   const frame = HOP / rate;
   const pulse = (bpm) => {
     const step = 2 * Math.PI * (bpm / 60) * frame;
@@ -48,21 +52,35 @@ export function findBeat(samples, rate) {
       im += onset[i] * y;
       [x, y] = [x * c - y * s, x * s + y * c];
     }
-    return { size: Math.hypot(re, im), phase: Math.atan2(im, re) };
+    return Math.hypot(re, im);
   };
   // Dance tempos are likelier than half or double of them.
   const taste = (bpm) => Math.exp(-0.5 * (Math.log2(bpm / 122) / 0.55) ** 2);
   let best = { score: -1, bpm: 120 };
   const consider = (bpm) => {
-    const score = pulse(bpm).size * taste(bpm);
+    const score = pulse(bpm) * taste(bpm);
     if (score > best.score) best = { score, bpm };
   };
   for (let bpm = 75; bpm <= 185; bpm += 0.25) consider(bpm);
   const rough = best.bpm;
   for (let bpm = rough - 0.3; bpm <= rough + 0.3; bpm += 0.02) consider(bpm);
 
+  // The beat falls where the bass hits hardest, which tells it from an offbeat bass line.
   const period = 60 / best.bpm;
-  // The centre of a jump sits half a frame after its start.
-  const beatAt = skip / rate + (pulse(best.bpm).phase / (2 * Math.PI)) * period + frame / 2;
-  return { bpm: best.bpm, offset: ((beatAt % period) + period) % period };
+  const BINS = 48;
+  const hits = new Float32Array(BINS);
+  const wrap = (v, n) => ((v % n) + n) % n;
+  for (let i = 1; i < count; i++) {
+    const at = (((skip / rate + (i + 0.5) * frame) / period) % 1) * BINS;
+    const bin = Math.floor(at);
+    hits[bin] += kick[i] * (1 - (at - bin));
+    hits[wrap(bin + 1, BINS)] += kick[i] * (at - bin);
+  }
+  let peak = 0;
+  let most = -1;
+  for (let b = 0; b < BINS; b++) {
+    const around = hits[wrap(b - 1, BINS)] * 0.6 + hits[b] + hits[wrap(b + 1, BINS)] * 0.6;
+    if (around > most) [most, peak] = [around, b];
+  }
+  return { bpm: best.bpm, offset: (peak / BINS) * period };
 }

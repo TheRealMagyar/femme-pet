@@ -12,8 +12,23 @@ const HANDS = {
   lap: { ...reach('L', -20, -272), ...reach('R', 20, -272) },
   chest: { ...reach('L', -10, -362), ...reach('R', 10, -360) },
   heart: { ...reach('L', -5, -366), ...reach('R', 5, -366) },
+  crossed: { ...reach('L', 22, -346), ...reach('R', -22, -340) },
+  peace: { ...reach('L', -30, -314), armR: -52, foreR: -104, handR: 'victory', handSize: 1.2 },
   begging: { ...reach('L', -60, -402), ...reach('R', 60, -402) },
 };
+
+// Head down on the floor, the hair everywhere.
+const slumped = (t) => ({
+  bowed: true, headY: 128 + wave(t, 1.6, 2), headTilt: wave(t, 1.6, 2), squash: 0.12, lift: -226, lean: 0,
+  armL: 40, foreL: 12, armR: -40, foreR: -12, hands: 'spread', shadow: 1, speed: 10,
+});
+
+// Her face right in front of the screen, both hands reaching for it.
+const closeup = (pose, t) => ({
+  ...pose, armL: 62, foreL: 84 + wave(t, 9, 7), armR: -62, foreR: -84 + wave(t, 9, 7, 1.5), hands: 'spread', handSize: 1.9,
+  zoom: 1.34, headY: 42, headTilt: wave(t, 6, 6), eyes: 'crazy', mouth: 'huge', blush: 1, drip: true, brow: 6, lean: 0, hipX: wave(t, 6, 5),
+  lookX: wave(t, 5, 3), lookY: 0, speed: 17,
+});
 
 export function poseFor(brain, { look, swing, time, beat = null, talk = 0, offered = false }) {
   const pose = basePose(brain, { look, swing, time, beat, offered });
@@ -104,6 +119,13 @@ function basePose(brain, { look, swing, time, beat, offered }) {
       };
     }
     case 'savour':
+      // A weak drink gets a flat look, the strongest one a fit of joy.
+      if (brain.drink === 'hellmouth') {
+        return { ...pose, eyes: 'open', lid: 0.45, mouth: 'pout', headTilt: 10, brow: -1, browTilt: 4, blush: 0.2, hipX: 5 };
+      }
+      if (brain.drink === 'hellspirytus') {
+        return closeup(pose, t);
+      }
       return {
         ...pose, ...HANDS.cheeks, eyes: brain.drink === 'water' ? 'open' : 'happy', blush: 1, lift: Math.abs(wave(t, 9, 8)),
         mouth: brain.drink === 'water' ? 'pout' : 'laugh', headTilt: wave(time, 8, 6), hipX: wave(time, 8, 7),
@@ -135,6 +157,101 @@ function basePose(brain, { look, swing, time, beat, offered }) {
         ...pose, ...reach('R', 66 + wave(t, 6, 5), -384 + wave(t, 6, 5, 1.6)), glass: true, lid: 0.35, mouth: 'smirk',
         faceX: 4, lookX: 4, lookY: 1, headTilt: 9, brow: 2, browTilt: -4,
       };
+    case 'creepy': {
+      // Sweet one moment, all teeth and pinprick pupils the next.
+      const on = t > 0.9 && t < 2.6;
+      return on
+        ? {
+          ...pose, iris: 0.42, eyes: 'open', lid: 0, mouth: 'grin', drip: true, gloom: 0.32, blush: 0, brow: 4, lean: 0, hipX: 0,
+          headTilt: 24 + wave(t, 40, 0.8), headY: 5, faceX: look.x * 3, lookX: look.x * 6, lookY: look.y * 5, speed: 40,
+        }
+        : { ...pose, eyes: 'happy', mouth: 'smile', headTilt: 5 };
+    }
+    case 'jelly':
+      return {
+        ...pose, squash: wave(t, 9, 0.11) * Math.exp(-t * 0.5), hipX: wave(t, 4.5, 10), headTilt: wave(t, 4.5, 9, 0.6),
+        armL: 34 + wave(t, 9, 16), armR: -34 + wave(t, 9, 16), foreL: 14, foreR: -14, hair: wave(t, 4.5, 10), mouth: 'cat',
+      };
+    case 'peace':
+      return {
+        ...pose, ...HANDS.peace, eyesL: 'open', eyesR: 'happy', mouth: 'laugh', headTilt: 11, hipX: 9, brow: 3,
+        lift: Math.max(0, Math.sin(Math.min(t, 0.5) * 6.3)) * 12,
+      };
+    case 'dreamy':
+      return {
+        ...pose, ...HANDS.cheeks, eyes: 'open', lid: 0.4, mouth: 'open', drip: true, blush: 1, faceY: -2, lookY: -5,
+        headTilt: wave(time, 2, 8), hipX: wave(time, 2, 7), brow: 4, browTilt: -6,
+      };
+    case 'puffed':
+      return {
+        ...pose, ...HANDS.crossed, eyes: t % 1.6 < 0.9 ? 'shut' : 'open', lid: 0.2, mouth: 'puff', blush: 1, faceX: -5,
+        headTilt: -6, brow: -2, browTilt: 11, lift: t < 1.2 ? Math.abs(wave(t, 12, 5)) : 0, hipX: 0,
+      };
+    case 'tiptoe':
+      return {
+        ...pose, armL: 160 + wave(t, 3, 4), armR: -160 - wave(t, 3, 4), foreL: 22, foreR: -22, squash: -0.05, lift: 9,
+        eyes: t < 2.3 ? 'squeeze' : 'open', mouth: t < 2.3 ? 'wide' : 'smile', headTilt: wave(t, 2, 5), hipX: wave(t, 2, 6),
+      };
+    case 'fingerguns': {
+      const shot = Math.max(0, Math.sin(t * 7)) * 5;
+      return {
+        ...pose, armL: 38 + shot, foreL: 112, armR: -34, foreR: -62 - shot, hands: 'point', handSize: 1.25,
+        eyesL: 'happy', eyesR: 'open', mouth: 'fang', headTilt: 14, faceX: 3, brow: 3, hipX: 10, lean: -3, blush: 0.8,
+      };
+    }
+    case 'rally': {
+      const pump = Math.abs(Math.sin(t * 6.3));
+      return {
+        ...pose, armL: 128, foreL: 32 + pump * 28, armR: -128, foreR: -32 - (1 - pump) * 28, hands: 'fist', handSize: 1.15,
+        eyes: 'shut', mouth: 'fang', headTilt: wave(t, 6.3, 7), headY: pump * 4, faceY: -2, lift: pump * 9, hipX: wave(t, 6.3, 6),
+        squash: 0.03 - pump * 0.05, brow: 4,
+      };
+    }
+    case 'wheee':
+      return {
+        ...pose, armL: 100 + wave(t, 5, 9), foreL: 8, armR: -76 + wave(t, 5, 9), foreR: -8, hands: 'spread', handSize: 1.15,
+        eyes: 'happy', mouth: 'huge', blush: 1, x: -10, lean: wave(t, 5, 4), headTilt: wave(t, 5, 7, 0.5), hipX: wave(t, 5, 9), hair: -wave(t, 5, 7),
+        lift: Math.abs(wave(t, 5, 13)), brow: 5, ears: 16,
+      };
+    case 'ponder':
+      return {
+        ...pose, ...reach('L', 24, -338), ...reach('R', 6, -398), handR: 'fist', eyes: t > 2.7 ? 'open' : 'shut', mouth: t > 2.7 ? 'cat' : 'pout',
+        headTilt: 13 + wave(t, 2.2, 2), faceX: -3, faceY: 2, hipX: -6, browTilt: -5, brow: t > 2.7 ? 5 : 1,
+      };
+    case 'smug':
+      return {
+        ...pose, ...HANDS.crossed, lid: 0.86, mouth: 'smirk', headTilt: -9 + wave(t, 2, 2), faceY: -3, faceX: look.x * 4, lookX: look.x * 6,
+        lookY: 5, blush: 0.9, brow: 1, browTilt: -3, hipX: 8,
+      };
+    case 'shocked': {
+      const jump = t < 0.45 ? Math.sin(t * 7) * 26 : 0;
+      return {
+        ...pose, armL: 42, foreL: 8, armR: -42, foreR: -8, hands: 'spread', eyes: 'blank', mouth: 'agape', blush: 0, gloom: 0.12, brow: 7,
+        lift: jump, squash: -0.03, ears: 28, headTilt: wave(t, 45, 0.7), hipX: 0, lean: 0, x: wave(t, 45, 0.8), speed: 26,
+      };
+    }
+    case 'flop':
+      // Flat on her side; one arm refuses to give up.
+      return {
+        ...pose, kneel: true, lift: -128, lean: 84, squash: 0.13, pivotY: -240, x: -98, hipX: 0, tailUp: 0.4, shadow: 0, hair: 0,
+        armL: 98 + wave(t, 2.4, 5), foreL: -14 + wave(t, 2.4, 12), handL: 'spread', armR: -20, foreR: 16,
+        eyes: t < 3.5 ? 'dizzy' : 'shut', mouth: 'wavy', drip: true, headTilt: 5, headY: 0, blush: 1, speed: 9,
+      };
+    case 'slump':
+      return {
+        ...pose, ...sitting, ...slumped(t), armR: -168 + wave(t, 2.6, 6), foreR: 4 + wave(t, 2.6, 16), handR: 'spread',
+      };
+    case 'blob':
+      return { ...pose, blob: true, squash: wave(t, 8, 0.09) * Math.exp(-t * 0.6) + wave(t, 3, 0.02), lean: wave(t, 3, 2.5), lift: 0 };
+    case 'cackle':
+      return {
+        ...pose, armL: 74, foreL: 78 + wave(t, 9, 8), armR: -74, foreR: -78 + wave(t, 9, 8, 1), hands: 'spread', handSize: 1.2,
+        eyes: 'open', lid: 0.5, iris: 0.8, mouth: 'crescent', blush: 0.9, faceY: -4, lookY: 4, headTilt: 9 + wave(t, 11, 3),
+        headY: Math.abs(wave(t, 11, 3)), ears: 112 + wave(t, 7, 12), hair: wave(t, 5, 9), hipX: wave(t, 5.5, 5), squash: wave(t, 22, 0.008), brow: 4,
+        browTilt: 6, gloom: 0.12,
+      };
+    case 'closeup':
+      return closeup(pose, t);
     case 'dizzy':
       return { ...pose, ...sitting, headTilt: wave(time, 5, 12), eyes: 'dizzy', mouth: 'wavy' };
     case 'jealous':
@@ -143,6 +260,13 @@ function basePose(brain, { look, swing, time, beat, offered }) {
         headTilt: 17, lean: 0, faceX: look.x * 2,
       };
     case 'queasy':
+      // First the trembling stare, then the hand on her mouth.
+      if (t < 0.9) {
+        return {
+          ...pose, armL: 26, foreL: 4, armR: -26, foreR: -4, hands: 'spread', iris: 0.45, eyes: 'open', lid: 0, mouth: 'wavy', green: 0.35, blush: 0,
+          brow: 6, browTilt: -10, lookX: wave(t, 60, 1.2), lookY: 0, faceX: wave(t, 50, 0.8), headTilt: 0, lean: 0, hipX: 0, squash: 0.03, speed: 30,
+        };
+      }
       return {
         ...pose, ...HANDS.belly, ...reach('R', 10, -414), green: 0.7, blush: 0, lid: 0.3, mouth: 'wavy', hipX: 0,
         headTilt: wave(time, 22, 1.8), lean: wave(time, 22, 0.8), brow: 3, browTilt: -10,
@@ -150,10 +274,22 @@ function basePose(brain, { look, swing, time, beat, offered }) {
       };
     case 'reflux': {
       const flowing = t > 0.15 && t < 2.5;
+      const stream = flowing ? Math.min(1, (t - 0.15) * 5, (2.5 - t) * 4) : 0;
+      // The dignified way: a blank stare and a straight black column.
+      if (brain.style === 'column') {
+        return {
+          ...pose, armL: 16, foreL: 0, armR: -16, foreR: 0, eyes: 'dot', mouth: flowing ? 'wide' : 'small', blush: 0.3, lean: 0, hipX: 0, headTilt: 0,
+          headY: 0, faceX: 0, brow: 3, ears: 30 + wave(t, 4, 9), hair: wave(t, 4, 10), stream, column: true, puddle: t > 0.4 ? 1 : 0, puddleX: -36,
+        };
+      }
+      // The other way: head down, and let it happen behind the hair.
+      if (brain.style === 'slam') {
+        return { ...pose, ...sitting, ...slumped(t), headY: 128 + wave(t, 24, 3), puddle: t > 0.4 ? 1 : 0, puddleX: -62, puddleSize: 1.75, speed: 20 };
+      }
       return {
         ...pose, ...HANDS.belly, green: 0.45, eyes: 'squeeze', mouth: 'wide', hipX: -6, lean: 5 + wave(time, 26, 0.8),
         headTilt: 10, faceX: 4, faceY: 2, puddle: t > 0.4 ? 1 : 0, brow: 3,
-        stream: flowing ? Math.min(1, (t - 0.15) * 5, (2.5 - t) * 4) : 0,
+        stream,
       };
     }
     default:

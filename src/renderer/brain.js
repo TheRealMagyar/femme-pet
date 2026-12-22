@@ -9,7 +9,15 @@ const REFLUX_AT = 90;
 const SOBER_PER_SECOND = 100 / (30 * 60);
 const SLEEP_AFTER = 6 * 60;
 const JEALOUS_AFTER = 2.5 * 60;
-const ANTICS = ['giggle', 'beckon', 'heart', 'swirl'];
+// Things she does by herself, with their length in seconds. The second group needs a few drinks first.
+const SOBER_ANTICS = {
+  giggle: 3.2, beckon: 3.2, heart: 3.2, swirl: 3.2, creepy: 3.2, jelly: 3.2, peace: 3.2, dreamy: 3.2, puffed: 3.2, tiptoe: 3.2,
+  fingerguns: 3, rally: 3.4, wheee: 3.2, ponder: 4, smug: 3.6, shocked: 2.6,
+};
+const DRUNK_ANTICS = { flop: 6, slump: 6, blob: 3.4, cackle: 3.6, closeup: 3 };
+export const ANTICS = { ...SOBER_ANTICS, ...DRUNK_ANTICS };
+const TIPSY = 35;
+const REFLUXES = ['arc', 'column', 'slam'];
 
 export const DRINKS = {
   hellmouth: { name: 'Hellmouth', strength: 8, color: '#ff8a5c' },
@@ -143,6 +151,10 @@ export class Brain {
       case 'poke': this.set('poked', 0.9); break;
       case 'sit': this.set('sit', this.between(40, 90)); break;
       case 'sleep': this.set('sleep'); break;
+      case 'show':
+        if (!ANTICS[value]) return false;
+        this.perform(value);
+        return true;
       case 'come':
         this.target = value;
         this.set('walk', 30);
@@ -152,6 +164,13 @@ export class Brain {
     this.emit(action);
     return true;
   }
+
+  perform(antic) {
+    this.set(antic, ANTICS[antic]);
+    this.emit(antic);
+  }
+
+  pick(list) { return list[Math.floor(this.random() * list.length)]; }
 
   swallow(drink) {
     this.drink = drink;
@@ -269,6 +288,7 @@ export class Brain {
         }
         return;
       case 'queasy':
+        this.style = this.pick(REFLUXES);
         this.set('reflux', 3);
         this.emit('reflux');
         return;
@@ -298,14 +318,14 @@ export class Brain {
       this.set('walk', this.between(3, 9));
     } else if (roll < 0.47) this.set('sit', this.between(8, 20));
     else if (roll < 0.75) {
-      const antic = ANTICS[Math.floor(this.random() * ANTICS.length)];
-      this.set(antic, 3.2);
-      this.emit(antic);
+      // Drunk, she picks from both groups evenly.
+      const wild = this.drunk > TIPSY && this.random() < 0.5;
+      this.perform(this.pick(Object.keys(wild ? DRUNK_ANTICS : SOBER_ANTICS)));
     } else this.set('idle', this.between(3, 7));
   }
 
   idleTalk(dt) {
-    if (!['idle', 'walk', 'sit', 'dance', ...ANTICS].includes(this.state)) return;
+    if (!['idle', 'walk', 'sit', 'dance'].includes(this.state) && !ANTICS[this.state]) return;
     if (this.state !== 'dance' && this.ignored > JEALOUS_AFTER && !this.jealousTold) {
       this.jealousTold = true;
       this.set('jealous', 5);

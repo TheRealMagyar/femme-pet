@@ -1,10 +1,12 @@
 // All sound: her voice, short effects and the music she dances to.
 import { findBeat } from './beat.js';
 import { renderHouseTrack } from './housetrack.js';
+import { recognise } from './recognise.js';
 
 let ctx;
 let master;
 let musicGain;
+let musicMeter;
 let voiceMeter;
 const levels = { muted: false, volume: 0.6 };
 
@@ -15,6 +17,11 @@ function open() {
   master.connect(ctx.destination);
   musicGain = ctx.createGain();
   musicGain.connect(master);
+  // Measured before the volume, so quiet music has the same effects.
+  musicMeter = ctx.createAnalyser();
+  musicMeter.fftSize = 2048;
+  musicMeter.smoothingTimeConstant = 0.6;
+  musicMeter.connect(musicGain);
   voiceMeter = ctx.createAnalyser();
   voiceMeter.fftSize = 512;
   voiceMeter.connect(master);
@@ -55,6 +62,7 @@ export const play = {
   pet: () => [660, 880].forEach((from, i) => tone({ from, time: 0.14, delay: i * 0.09, gain: 0.04 })),
   poke: () => tone({ from: 700, to: 500, time: 0.08, type: 'triangle' }),
   thud: () => tone({ from: 140, to: 50, time: 0.16, gain: 0.14 }),
+  boing: () => [0, 0.16, 0.3].forEach((delay, i) => tone({ from: 260 + i * 60, to: 520 + i * 60, time: 0.14, type: 'triangle', gain: 0.05, delay })),
   whee: () => tone({ from: 500, to: 1300, time: 0.45, gain: 0.05 }),
   soul: () => tone({ from: 500, to: 1500, time: 0.9, gain: 0.04 }),
   reflux: () => { for (let i = 0; i < 9; i++) tone({ from: 190 - i * 8, to: 80, time: 0.26, type: 'sawtooth', gain: 0.025, delay: i * 0.22 }); },
@@ -138,14 +146,16 @@ export async function startMusic(bytes, onEnd) {
   let next;
   if (bytes) {
     const buffer = await ctx.decodeAudioData(bytes);
-    next = { buffer, ...findBeat(mono(buffer), buffer.sampleRate) };
+    const samples = mono(buffer);
+    const theme = recognise(samples, buffer.sampleRate);
+    next = { buffer, theme: Boolean(theme), ...(theme ?? findBeat(samples, buffer.sampleRate)) };
   } else next = await (house ??= renderHouseTrack());
   if (mine !== loading) return false;
   halt();
   const source = ctx.createBufferSource();
   source.buffer = next.buffer;
   source.loop = !bytes;
-  source.connect(musicGain);
+  source.connect(musicMeter);
   song = { ...next, source, start: ctx.currentTime + 0.05 };
   source.start(song.start);
   source.onended = () => {
@@ -174,3 +184,20 @@ export function beatNow() {
   return Math.max(0, (t * song.bpm) / 60);
 }
 export const tempo = () => song?.bpm ?? 0;
+export const isTheme = () => Boolean(song?.theme);
+
+const BARS = 28;
+const bins = new Uint8Array(1024);
+// Loudness from low to high notes, 0 to 1 each.
+export function spectrum() {
+  musicMeter.getByteFrequencyData(bins);
+  const out = [];
+  for (let i = 0; i < BARS; i++) {
+    const from = Math.floor(2 * 300 ** (i / BARS));
+    const to = Math.max(from + 1, Math.floor(2 * 300 ** ((i + 1) / BARS)));
+    let peak = 0;
+    for (let b = from; b < to; b++) peak = Math.max(peak, bins[b]);
+    out.push(peak / 255);
+  }
+  return out;
+}

@@ -11,11 +11,10 @@ export function findBeat(samples, rate) {
 
   // Loudness jumps, in the bass (kick drum) and over the whole range.
   const onset = new Float32Array(count);
-  const kick = new Float32Array(count);
+  const level = new Float32Array(count);
   const smooth = 1 - Math.exp((-2 * Math.PI * 150) / rate);
   let low = 0;
   let lastLow = 0;
-  let lastBass = 0;
   let lastAll = 0;
   for (let i = 0; i < count; i++) {
     let bass = 0;
@@ -28,8 +27,7 @@ export function findBeat(samples, rate) {
     const lowLevel = Math.log(1e-4 + bass / HOP);
     const allLevel = Math.log(1e-4 + all / HOP);
     onset[i] = Math.min(3, Math.max(0, lowLevel - lastLow)) + 0.5 * Math.min(3, Math.max(0, allLevel - lastAll));
-    kick[i] = Math.max(0, Math.sqrt(bass / HOP) - lastBass);
-    lastBass = Math.sqrt(bass / HOP);
+    level[i] = Math.sqrt(bass / HOP);
     lastLow = lowLevel;
     lastAll = allLevel;
   }
@@ -67,11 +65,19 @@ export function findBeat(samples, rate) {
 
   // The beat falls where the bass hits hardest, which tells it from an offbeat bass line.
   const period = 60 / best.bpm;
+  // A bass wave itself rises and falls every 10 to 20 ms, so the rise is measured across 30 ms.
+  const span = Math.max(1, Math.round(0.03 / frame));
+  const kick = new Float32Array(count);
+  for (let i = span; i < count - span; i++) {
+    let rise = 0;
+    for (let j = 0; j < span; j++) rise += level[i + j] - level[i - 1 - j];
+    kick[i] = Math.max(0, rise / span) ** 2;
+  }
   const BINS = 48;
   const hits = new Float32Array(BINS);
   const wrap = (v, n) => ((v % n) + n) % n;
   for (let i = 1; i < count; i++) {
-    const at = (((skip / rate + (i + 0.5) * frame) / period) % 1) * BINS;
+    const at = (((skip / rate + i * frame) / period) % 1) * BINS;
     const bin = Math.floor(at);
     hits[bin] += kick[i] * (1 - (at - bin));
     hits[wrap(bin + 1, BINS)] += kick[i] * (at - bin);

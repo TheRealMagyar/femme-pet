@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('desktop', {
   songEnded: () => ipcRenderer.send('pet:songEnded'),
   songFailed: (id) => ipcRenderer.send('pet:songFailed', id),
   addSong: (file) => ipcRenderer.send('pet:addSong', webUtils.getPathForFile(file)),
+  stage: (frame) => ipcRenderer.send('pet:stage', frame),
+  onStage: on('stage:frame'),
   onConfig: on('pet:config'),
   onDisplays: on('pet:displays'),
   onCursor: on('pet:cursor'),

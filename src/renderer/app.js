@@ -1,4 +1,4 @@
-import { beatNow, mouthLevel, play, setLevels, speak, startMusic, stopMusic, tempo } from './audio.js';
+import { beatNow, isTheme, mouthLevel, play, setLevels, speak, spectrum, startMusic, stopMusic, tempo } from './audio.js';
 import { Brain, clamp, DRINKS } from './brain.js';
 import { createCharacter, EYE_Y, VIEW } from './character.js';
 import { LINES } from './lines.js';
@@ -55,6 +55,7 @@ const SHAPES = {
   note: '<path d="M-3,8 V-10 L9,-13 V4" fill="none" stroke="#6b2440" stroke-width="3" stroke-linejoin="round"/><ellipse cx="-6" cy="8" rx="5" ry="4" fill="#ff4f94" stroke="#6b2440" stroke-width="2"/><ellipse cx="6" cy="5" rx="5" ry="4" fill="#ff4f94" stroke="#6b2440" stroke-width="2"/>',
   drop: '<path d="M0,-9 C5,-2 6,2 6,4 A6,6 0 0 1 -6,4 C-6,2 -5,-2 0,-9Z" fill="#a9dcff" stroke="#3b6f96" stroke-width="2"/>',
   soul: '<path d="M0,-22 C14,-22 19,-10 17,2 C16,12 8,14 9,24 C2,22 -2,16 -4,13 C-14,14 -19,4 -17,-6 C-16,-16 -9,-22 0,-22Z" fill="#fdf4ff" fill-opacity=".92" stroke="#b58ad0" stroke-width="2.500"/><circle cx="-6" cy="-6" r="2.500" fill="#4a2a5e"/><circle cx="6" cy="-6" r="2.500" fill="#4a2a5e"/><ellipse cy="1" rx="3" ry="4" fill="#4a2a5e"/>',
+  sparkle: '<path d="M0,-10 Q1.500,-1.500 9,0 Q1.500,1.500 0,10 Q-1.500,1.500 -9,0 Q-1.500,-1.500 0,-10Z" fill="#fff" stroke="#ff7fb4" stroke-width="1.500"/>',
   bubble: '<circle r="5" fill="#ffc1dc" fill-opacity=".7" stroke="#ff4f9e" stroke-width="2"/>',
 };
 function spawn(shape, x, y, { vx = 0, vy = -40, gravity = 0, life = 1.4 } = {}) {
@@ -108,7 +109,8 @@ function ambientParticles(dt) {
       break;
     case 'reflux':
       emitTimer = 0.05;
-      if (brain.time < 2.5) spawn('goo', 70 + spread(50), -8, { vx: spread(220), vy: -120 - Math.random() * 120, gravity: 700, life: 0.8 });
+      if (brain.style !== 'arc' && Math.random() < 0.5) spawn('sparkle', ...above(230), { vx: spread(40), vy: -50 - Math.random() * 60, life: 1 });
+      if (brain.time < 2.5) spawn('goo', (brain.style === 'arc' ? 70 : 0) + spread(brain.style === 'slam' ? 260 : 50), -8, { vx: spread(220), vy: -120 - Math.random() * 120, gravity: 700, life: 0.8 });
       break;
     case 'queasy':
       emitTimer = 0.35;
@@ -117,6 +119,20 @@ function ambientParticles(dt) {
     case 'heart':
       emitTimer = 0.4;
       spawn('heart', spread(110), -380, { vx: spread(60), vy: -60 });
+      break;
+    case 'flop':
+    case 'slump':
+      emitTimer = 0.6;
+      spawn('bubble', headAt().x + spread(60), headAt().y - 40, { vx: spread(20), vy: -35, life: 1.6 });
+      break;
+    case 'fingerguns':
+      emitTimer = 0.45;
+      spawn('heart', 150, -345, { vx: 40, vy: -30, life: 0.9 });
+      break;
+    case 'wheee':
+    case 'rally':
+      emitTimer = 0.2;
+      spawn('sparkle', spread(320), -420 + spread(200), { vx: spread(30), vy: -45, life: 0.8 });
       break;
     case 'dance':
       emitTimer = tempo() ? 60 / tempo() : 0.5;
@@ -163,6 +179,21 @@ const REACTIONS = {
   chat: () => say(brain.state === 'dance' ? 'party' : brain.drunk > 45 ? 'tipsy' : 'chat'),
   giggle: () => say('giggle'),
   beckon: () => say('chat'),
+  creepy: () => setTimeout(() => say('creepy', { dark: true }), 900),
+  peace: () => say('peace'),
+  puffed: () => say('puffed'),
+  jelly: () => play.boing(),
+  fingerguns: () => { play.poke(); say('fingerguns'); },
+  rally: () => say('rally'),
+  wheee: () => { play.whee(); say('wheee'); },
+  ponder: () => say('ponder'),
+  smug: () => say('smug'),
+  shocked: () => { play.boing(); say('shocked'); },
+  flop: () => { play.thud(); say('flop'); },
+  slump: () => { play.thud(); say('slump'); },
+  blob: () => play.boing(),
+  cackle: () => say('cackle', { dark: true }),
+  closeup: () => say('closeup'),
   dance: () => say('dance'),
   sit: () => say('sit'),
   sleep: () => say('sleep'),
@@ -329,6 +360,7 @@ desktop.onConfig((config) => {
   brain.scale = scale;
   setLevels(config);
   chatty = config.chatty;
+  effects = config.effects;
   if (!chatty) bubble.className = '';
   if (!configured) brain.drunk = config.drunk;
   configured = true;
@@ -349,8 +381,8 @@ desktop.onMusic(async (song) => {
     return;
   }
   try {
-    const bytes = song.builtIn ? null : await desktop.song(song.id);
-    if (!song.builtIn && !bytes) throw new Error('file not found');
+    const bytes = song.house ? null : await desktop.song(song.id);
+    if (!song.house && !bytes) throw new Error('file not found');
     if (await startMusic(bytes, () => desktop.songEnded())) brain.setMusic(true);
   } catch (err) {
     console.error('Could not play the song:', err.message);
@@ -373,6 +405,7 @@ let lastShape = '';
 function updateShape() {
   const nodes = SHAPED.map((id) => character.el[id]);
   if (getComputedStyle(bubble).opacity > 0) nodes.push(bubble);
+  if (character.el.blob.style.display !== 'none') nodes.push(character.el.blob);
   if (pour.drink) nodes.push(character.el.pour);
   if (brain.state === 'reflux') nodes.push(character.el.stream);
   if (character.now.puddle > 0.02) nodes.push(character.el.puddle);
@@ -429,6 +462,7 @@ function frame(now) {
   }
   character.update(pose, dt);
   stepPour(dt);
+  stepStage();
   ambientParticles(dt);
   stepParticles(dt);
 
@@ -449,6 +483,23 @@ function frame(now) {
     desktop.drunk(brain.drunk);
   }
   requestAnimationFrame(frame);
+}
+
+// The stage: tells the effects window what the music is doing --------------------
+let effects = 'theme';
+let staged = false;
+function stepStage() {
+  const beat = beatNow();
+  const on = beat !== null && (effects === 'all' || (effects === 'theme' && isTheme()));
+  if (!on) {
+    if (staged) desktop.stage(null);
+    staged = false;
+    return;
+  }
+  staged = true;
+  desktop.stage({
+    beat, theme: isTheme(), spectrum: spectrum(), x: brain.x, y: brain.y - 330 * scale, scale, drunk: brain.drunk,
+  });
 }
 
 window.femme = { brain, character, say, offer, beatNow, tempo };

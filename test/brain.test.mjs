@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Brain } from '../src/renderer/brain.js';
+import { ANTICS, Brain } from '../src/renderer/brain.js';
+import { poseFor } from '../src/renderer/pose.js';
 
 const LEFT = { x: 0, y: 0, width: 1000, height: 800 };
 const RIGHT = { x: 1000, y: 0, width: 1000, height: 600 };
@@ -118,4 +119,19 @@ test('a shot rush pours one glass after another', () => {
   run(brain, 20, () => brain.state === 'savour');
   assert.equal(events.filter((e) => e === 'drink').length, 5);
   assert.ok(brain.drunk > 38);
+});
+
+test('every antic can be asked for, ends by itself and has a pose', () => {
+  for (const antic of Object.keys(ANTICS)) {
+    const brain = new Brain({ random: () => 0.9 });
+    run(brain, 5, () => brain.state !== 'fall');
+    assert.equal(brain.act('show', antic), true);
+    assert.equal(brain.state, antic);
+    const still = poseFor({ ...brain, state: 'idle' }, { look: { x: 0, y: 0 }, swing: 0, time: 0 });
+    const posed = poseFor(brain, { look: { x: 0, y: 0 }, swing: 0, time: 0 });
+    assert.notDeepEqual(posed, still, antic);
+    run(brain, 8, () => brain.state !== antic);
+    assert.notEqual(brain.state, antic);
+  }
+  assert.equal(new Brain().act('show', 'nonsense'), false);
 });

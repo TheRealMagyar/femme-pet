@@ -83,7 +83,7 @@ Without them she uses the Japanese voice of the operating system, if there is on
 - `src/renderer/stage.js`, `scenes.js`, `recognise.js`: the stage show, its order, and recognising the intro
 - `src/renderer/lines.js`: everything she says
 
-A pushed tag such as `v0.4.0` builds all packages and publishes them as a release.
+To publish a release, raise the version in `package.json` and merge to `main`: the workflow builds the packages and attaches them.
 
 ## Credits
 

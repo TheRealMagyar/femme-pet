@@ -203,6 +203,7 @@ const MARKUP = `${DEFS}
   <g id="puddle" opacity="0"><path d="M-34,3 C-40,-7 0,-12 28,-9 C54,-15 112,-8 106,4 C96,12 -26,11 -34,3Z" fill="${GOO}"/>
     <path d="M0,-3 h16 M40,-4 h30 M80,0 h10" stroke="${HAIR}" stroke-width="3" stroke-linecap="round"/></g>
   <g id="figure">
+    <path d="M-60,-470 H60 L52,-262 H-52Z" fill="url(#gBack)"/>
     <g id="hairBackL" data-part="hair">${mirrored(back('BackL'))}</g>
     <g id="hairBackR" data-part="hair">${back('BackR')}</g>
     <g id="tailGroup" data-part="body"><path id="tail" fill="#54464d" ${line}/><path id="spots" fill="#968990"/></g>
